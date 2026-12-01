@@ -9,9 +9,8 @@ import tifffile as tiff
 from olaf import Node, Service, logger, new_oresat_file
 from PIL import Image
 
-from oresat_star_tracker._lost_core import estimate  # type: ignore[import-untyped]
-
-from .camera import Camera, CameraError, CameraState, MockCamera
+from ._lost_core import estimate  # type: ignore[import-untyped]
+from .camera import CameraError, CameraState, GrayscaleCamera
 
 
 class State(IntEnum):
@@ -36,6 +35,7 @@ STATE_TRANSISTIONS = {
     State.ERROR: [State.OFF],
 }
 """Valid status transistions."""
+# TODO: implement and modify state transitions
 
 
 class StarTrackerService(Service):
@@ -43,17 +43,14 @@ class StarTrackerService(Service):
 
     node: Node
 
-    def __init__(self, mock_hw: bool = False):
+    def __init__(self, cap_dev: str = "/dev/prucam", mock_hw: bool = False):
         super().__init__()
 
         self._state = State.BOOT
 
-        if not mock_hw:
-            logger.debug("not mocking camera")
-            self._camera = Camera()
-        else:
-            logger.debug("mocking camera")
-            self._camera = MockCamera()
+        # TODO: determine if the camera
+        # should be a color camera.
+        self._camera = GrayscaleCamera(cap_dev=cap_dev)
 
         self._last_capture = None
 
@@ -144,6 +141,7 @@ class StarTrackerService(Service):
 
         # Check that enough pixels are bright enough
         if self._lower_bound_obj.value != 0:
+            logger.debug("There are not enough bright pixels.")
             # Threshold the grayscale image for brightness check
             bright_binary_image = np.where(gray_img > self._lower_bound_obj.value, 1, 0)
             # Calculate the mean of lit pixels in the original grayscale image
@@ -171,17 +169,20 @@ class StarTrackerService(Service):
         # Take the image
         ts = time()
         try:
-            data = self._camera.capture()
-        except Exception:
+            # capture specifically the grayscale image
+            gray_img = self._camera.capture_l()
+        except CameraError as e:
             self._state = State.ERROR
             logger.error("Camera capture failure")
+            logger.info(f"{e}")
             logger.info(f"changing status: {self._state.name} -> {State.STANDBY.name}")
             return
 
-        r, g, b = data[..., 0], data[..., 1], data[..., 2]
-        gray_img = (0.114 * b + 0.587 * g + 0.299 * r).astype(np.uint8)
+        logger.debug("Data successfully retreived from camera.")
+
         attitude_estimate = estimate(gray_img)
         if not np.isnan(attitude_estimate[0]):
+            logger.debug("Successfully performed attitude estimate")
             logger.debug(attitude_estimate)
 
             self._attitude_i_obj.value = attitude_estimate[0]
@@ -192,12 +193,14 @@ class StarTrackerService(Service):
 
             self._time_stamp_obj.value = int(ts)
             self._last_capture_time.value = int(ts)
-            self._last_capture = data
+            self._last_capture = gray_img
 
             # Send the star tracker data TPDOs
             self.node.send_tpdo(3)
             self.node.send_tpdo(4)
             self.node.send_tpdo(5)
+        else:
+            logger.warning("Attitude estimate was not successful!")
 
         # If the frequency is 0, star track once
         if self._capture_delay_obj.value == 0:
@@ -205,11 +208,12 @@ class StarTrackerService(Service):
             self._state = State.STANDBY
         else:
             self.sleep_ms(self._capture_delay_obj.value)
-            logger.debug(f"sleeping for {self._capture_delay_obj.value}")
+            logger.debug(f"Sleeping for {self._capture_delay_obj.value} ms")
 
     def _capture_only_mode(self):
         """Use camera for some amount of time."""
 
+        logger.debug("Entering capture only mode")
         img_count = 0
         start_timestamp = time()
 
@@ -219,31 +223,36 @@ class StarTrackerService(Service):
         ):
             ts = time()
             try:
-                data = self._camera.capture()
-            except Exception:
+                gray_img = self._camera.capture_l()
+            except CameraError:
                 self._state = State.ERROR
                 logger.error("Camera capture failure")
-                logger.info(f"changing status: {self._state.name} -> {State.STANDBY.name}")
+                # logger.info(f"Changing status: {self._state.name} -> {State.STANDBY.name}")
                 return
 
+            logger.debug("Data successfully retreived from camera.")
+
             # Check if image passes filter
-            if not self._filter_enable_obj.value or not self._filter(data):
-                logger.debug("capture did not pass filter")
+            if not self._filter_enable_obj.value or not self._filter(gray_img):
+                logger.debug("Capture did not pass filter.")
                 continue
 
             self._last_capture_time.value = int(ts)
-            self._last_capture = data
+            self._last_capture = gray_img
             img_count += 1
+            logger.debug(f"Image count: {img_count}")
+            logger.debug(f"Last capture time: {self._last_capture_time.value}")
 
             if self._save_obj.value:
-                self._save_to_cache("img", self._encode_compress_tiff(data))  # Save image
+                self._save_to_cache("img", self._encode_compress_tiff(gray_img))  # Save image
+                logger.debug("Saved image to cache")
 
             self.sleep_ms(self._capture_delay_obj.value)
 
         if img_count == 0:
-            logger.info("no images taken, check camera mode settings and filter")
+            logger.info("No images taken, check camera mode settings and filter")
 
-        logger.info(f"changing status: {self._state.name} -> {State.STANDBY.name}")
+        logger.info(f"Changing status: {self._state.name} -> {State.STANDBY.name}")
         self._state = State.STANDBY
 
     def on_loop(self):
@@ -313,16 +322,21 @@ class StarTrackerService(Service):
     def _on_read_last_display_image(self) -> bytes:
         """SDO read callback for star tracker status."""
 
+        logger.debug("Attempting to read captured image...")
+
         if self._last_capture is None:
+            logger.debug("Last capture not found")
             return b""
 
         data = np.copy(self._last_capture)
 
         # downscale image
-        img = Image.fromarray(data)
+        img = Image.fromarray(data, mode="L")
         img.thumbnail((640, 480), Image.Resampling.LANCZOS)
+        logger.debug("Successfully downscaled image to 640x480")
 
         buff = BytesIO()
         img.save(buff, format="PNG")
+        logger.debug("Image saved to buffer")
 
         return buff.getvalue()
