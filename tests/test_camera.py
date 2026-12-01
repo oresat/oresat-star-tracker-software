@@ -6,6 +6,8 @@ Do tests with images that are NOT a star field
 import os
 import shutil
 
+import pytest
+
 from oresat_star_tracker import camera
 
 
@@ -60,9 +62,31 @@ def test_grayscale_camera():
         cap_dev=prucam_dir,
     )
     test_cam._read_raw()
-    test_cam.capture()
-    test_cam.capture_l()
-    test_cam.capture_rgb()
+    result = test_cam.capture()
+    assert result.ndim == 3
+    assert result.shape[2] == 3
+    result = test_cam.capture_l()
+    assert result.ndim == 2
+    result = test_cam.capture_rgb()
+    assert result.ndim == 3
+    assert result.shape[2] == 3
+
+
+def test_grayscale_camera_failure():
+    """Test that the grayscale camera raises the appropreate errors."""
+    prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam_does_not_exist")
+
+    test_cam = camera.GrayscaleCamera(
+        cap_dev=prucam_dir,
+    )
+    with pytest.raises(FileNotFoundError):
+        test_cam._read_raw()
+    with pytest.raises(camera.CameraError):
+        test_cam.capture()
+    with pytest.raises(camera.CameraError):
+        test_cam.capture_l()
+    with pytest.raises(camera.CameraError):
+        test_cam.capture_rgb()
 
 
 def test_color_camera():
@@ -72,6 +96,28 @@ def test_color_camera():
         cap_dev=prucam_dir,
     )
     test_cam._read_raw()
-    test_cam.capture()
-    test_cam.capture_l()
-    test_cam.capture_rgb()
+    result = test_cam.capture()
+    assert result.ndim == 3
+    assert result.shape[2] == 3
+    result = test_cam.capture_l()
+    assert result.ndim == 2
+    result = test_cam.capture_rgb()
+    assert result.ndim == 3
+    assert result.shape[2] == 3
+
+
+def test_color_camera_failure():
+    """Test that the color camera raises the appropreate errors."""
+    prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam_does_not_exist")
+
+    test_cam = camera.ColorCamera(
+        cap_dev=prucam_dir,
+    )
+    with pytest.raises(FileNotFoundError):
+        test_cam._read_raw()
+    with pytest.raises(camera.CameraError):
+        test_cam.capture()
+    with pytest.raises(camera.CameraError):
+        test_cam.capture_l()
+    with pytest.raises(camera.CameraError):
+        test_cam.capture_rgb()

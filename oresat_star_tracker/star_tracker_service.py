@@ -171,7 +171,7 @@ class StarTrackerService(Service):
         try:
             # capture specifically the grayscale image
             gray_img = self._camera.capture_l()
-        except Exception as e:
+        except CameraError as e:
             self._state = State.ERROR
             logger.error("Camera capture failure")
             logger.info(f"{e}")
@@ -224,7 +224,7 @@ class StarTrackerService(Service):
             ts = time()
             try:
                 gray_img = self._camera.capture_l()
-            except Exception:
+            except CameraError:
                 self._state = State.ERROR
                 logger.error("Camera capture failure")
                 # logger.info(f"Changing status: {self._state.name} -> {State.STANDBY.name}")

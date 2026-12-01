@@ -59,6 +59,27 @@ def st_service():
     return service
 
 
+@pytest.fixture
+def st_service_bad_cam():
+    prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam_does_not_exist")
+
+    # node
+    config = OreSatConfig(Mission.default())
+    od = config.od_db["star_tracker_1"]
+    network = CanNetwork("virtual", "vcan0")
+    node = Node(network, od)
+    node._setup_node()
+    node._destroy_node()
+
+    # make service...
+    service = StarTrackerService(prucam_dir)
+    service._event.set()
+    service.start(node)
+    service.stop()
+
+    return service
+
+
 def test_file_setup():
     """Ensures the directory exists"""
     prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam")
@@ -72,5 +93,15 @@ def test_service_capture_only_mode(st_service):
     st_service._capture_only_mode()
 
 
+def test_service_capture_only_mode_failure(st_service_bad_cam):
+    """Tests that a bad camera capture is caught."""
+    st_service_bad_cam._capture_only_mode()
+
+
 def test_service_star_track_mode(st_service):
     st_service._star_track()
+
+
+def test_service_star_track_mode_failure(st_service_bad_cam):
+    """Tests that a bad camera capture is caught."""
+    st_service_bad_cam._star_track()
