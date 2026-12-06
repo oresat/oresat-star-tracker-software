@@ -1,7 +1,8 @@
-from PIL import Image
-import numpy as np
-from pathlib import Path
 import hashlib
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
 
 capture_path = Path('/dev/prucam')
 
@@ -27,7 +28,7 @@ with open(capture_path, 'rb') as f:
     print(base_photo_name)
 
     print("Saving data to bin")
-    with open(base_photo_name +".bin", 'wb') as f_copy:
+    with open(base_photo_name + ".bin", 'wb') as f_copy:
         f_copy.write(raw)
 
     print("Converting data to image")
