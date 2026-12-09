@@ -53,6 +53,16 @@ Run the unit tests
 $ python3 -m unittest
 ```
 
+## Cross Compiling
+
+Since this project builds the LOST dependency natively the project is not
+platform independent like many other Python projects. We use `cibuildwheel` to
+automatically build on supported platforms. Run (this may take 20 minutes):
+
+```bash
+cibuildwheel
+```
+
 [LOST]: https://github.com/UWCubeSat/lost
 [Flask]: https://flask.palletsprojects.com/en/latest/
 [oresat-olaf repo]: https://github.com/oresat/oresat-olaf
