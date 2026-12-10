@@ -19,7 +19,7 @@ with open(capture_path, 'rb') as f:
     with open(ctx_path / "coarse_time") as ctx_fd:
         coarse = ctx_fd.readline()
         print(coarse)
-    with open(ctx_path / "/fine_time") as ctx_fd:
+    with open(ctx_path / "fine_time") as ctx_fd:
         fine = ctx_fd.readline()
         print(fine)
 
