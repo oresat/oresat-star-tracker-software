@@ -22,7 +22,7 @@ class CameraError(Exception):
     """An error has occured with camera"""
 
 
-class BasicCamera:
+class RawCamera:
     def __init__(
         self,
         cap_dev: str = "/dev/prucam",
@@ -80,42 +80,12 @@ class BasicCamera:
         # Note: the camera reads the array as size (Y, X), NOT (X, Y)
         return np.frombuffer(data, np.uint8).reshape(self.y_size, self.x_size)
 
-    def _filter(self, raw: npt.NDArray[np.uint8]) -> np.ndarray:
-        """Filter and postprocess the image into RGB color channels."""
-        # Convert the raw values to three channels.
-        return np.dstack([raw, raw, raw])
-
-    def capture(self) -> np.ndarray:
-        """Capture an image
-
-        Raises
-        ------
-        CameraError
-            failed to capture image
-
-        Returns
-        -------
-        numpy.ndarray[np.uint8]
-            image data in numpy array
-        """
-
-        if self._state != CameraState.RUNNING:
-            raise CameraError(f"Camera error; state is {self._state}")
-
-        raw = self._read_raw()
-        logger.debug("Raw data retrieved from camera.")
-
-        filtered = self._filter(raw)
-        logger.debug("Capture data sucessfully filtered.")
-
-        return filtered
-
     @property
     def state(self) -> CameraState:
         return self._state
 
 
-class GrayscaleCamera(BasicCamera):
+class GrayscaleCamera(RawCamera):
     def capture_l(self):
         """Capture a grayscale image (y by x by 1)"""
 
@@ -136,11 +106,7 @@ class GrayscaleCamera(BasicCamera):
         return np.dstack([gray_img, gray_img, gray_img])
 
 
-class ColorCamera(BasicCamera):
-    def _filter(self, raw: npt.NDArray[np.uint8]) -> np.ndarray:
-        """Filter and postprocess the image into RGB color channels."""
-        return _demosaicing_CFA_Bayer_bilinear(raw)
-
+class ColorCamera(RawCamera):
     def capture_l(self):
         """Capture a grayscale image (y by x by 1)"""
 
@@ -161,7 +127,7 @@ class ColorCamera(BasicCamera):
         raw = self._read_raw()
         logger.debug("Raw data retrieved from camera.")
 
-        filtered = self._filter(raw)
+        filtered = _demosaicing_CFA_Bayer_bilinear(raw)
         logger.debug("Capture data sucessfully filtered.")
 
         return filtered

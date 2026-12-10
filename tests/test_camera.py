@@ -36,7 +36,7 @@ def teardown_module(module):
 
 
 def test_setup():
-    """Ensures"""
+    """Ensures that the testing prucam path exists and is readable"""
     prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam")
 
     with open(prucam_dir, 'rb') as fd:
@@ -47,12 +47,11 @@ def test_setup():
 def test_basic_camera():
     prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam")
 
-    test_cam = camera.BasicCamera(
+    test_cam = camera.RawCamera(
         cap_dev=prucam_dir,
     )
 
     test_cam._read_raw()
-    test_cam.capture()
 
 
 def test_grayscale_camera():
@@ -62,9 +61,6 @@ def test_grayscale_camera():
         cap_dev=prucam_dir,
     )
     test_cam._read_raw()
-    result = test_cam.capture()
-    assert result.ndim == 3
-    assert result.shape[2] == 3
     result = test_cam.capture_l()
     assert result.ndim == 2
     result = test_cam.capture_rgb()
@@ -82,8 +78,6 @@ def test_grayscale_camera_failure():
     with pytest.raises(FileNotFoundError):
         test_cam._read_raw()
     with pytest.raises(camera.CameraError):
-        test_cam.capture()
-    with pytest.raises(camera.CameraError):
         test_cam.capture_l()
     with pytest.raises(camera.CameraError):
         test_cam.capture_rgb()
@@ -96,9 +90,6 @@ def test_color_camera():
         cap_dev=prucam_dir,
     )
     test_cam._read_raw()
-    result = test_cam.capture()
-    assert result.ndim == 3
-    assert result.shape[2] == 3
     result = test_cam.capture_l()
     assert result.ndim == 2
     result = test_cam.capture_rgb()
@@ -115,8 +106,6 @@ def test_color_camera_failure():
     )
     with pytest.raises(FileNotFoundError):
         test_cam._read_raw()
-    with pytest.raises(camera.CameraError):
-        test_cam.capture()
     with pytest.raises(camera.CameraError):
         test_cam.capture_l()
     with pytest.raises(camera.CameraError):

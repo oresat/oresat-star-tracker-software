@@ -14,13 +14,13 @@ with open(capture_path, 'rb') as f:
     print("Captured raw data")
     sha256 = hashlib.sha256(raw).hexdigest()
     print(sha256)
-    ctx_dir = "/sys/devices/platform/prucam/context_settings"
+    ctx_path = Path("/sys/devices/platform/prucam/context_settings")
 
-    with open(ctx_dir + "/coarse_time", 'r') as ctx_fd:
-        coarse = ctx_fd.read().strip()
+    with open(ctx_path / "coarse_time") as ctx_fd:
+        coarse = ctx_fd.readline()
         print(coarse)
-    with open(ctx_dir + "/fine_time", 'r') as ctx_fd:
-        fine = ctx_fd.read().strip()
+    with open(ctx_path / "/fine_time") as ctx_fd:
+        fine = ctx_fd.readline()
         print(fine)
 
     base_photo_name = "_".join(["test", str(coarse), str(fine), sha256[:8]])
