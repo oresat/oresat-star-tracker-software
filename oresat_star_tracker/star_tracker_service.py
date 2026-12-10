@@ -9,7 +9,7 @@ import tifffile as tiff
 from olaf import Node, Service, logger, new_oresat_file
 from PIL import Image
 
-from ._lost_core import estimate  # type: ignore[import-untyped]
+from ._lost_core import estimate
 from .camera import CameraError, CameraState, GrayscaleCamera
 
 

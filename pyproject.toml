@@ -11,11 +11,10 @@ build-backend = "scikit_build_core.build"
 name = "oresat-star-tracker"
 description = "OreSat Star Tracker OLAF app"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
 classifiers = [
     "Operating System :: POSIX :: Linux",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Embedded Systems",
@@ -31,6 +30,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "build",
+    "cibuildwheel",
     "mypy >= 1.18.2",
     "ruff >= 0.14.0",
     "pytest",
@@ -58,6 +58,11 @@ packages = ["oresat_star_tracker"]
 [tool.setuptools_scm]
 write_to = "oresat_star_tracker/_version.py"
 
+[tool.cibuildwheel.linux]
+archs = ["x86_64", "armv7l"]
+build = "cp311-manylinux*"
+before-all = "yum install -y cairo-devel eigen3-devel || (apt update && apt install -y libcairo2-dev libeigen3-dev)"
+
 [tool.ruff]
 line-length = 100
 
@@ -65,5 +70,8 @@ line-length = 100
 quote-style = "preserve"
 
 [[tool.mypy.overrides]]
-module = "olaf,lost,_lost_core"
+module = [
+  "olaf",
+  "oresat_star_tracker._lost_core"
+]
 ignore_missing_imports = true
