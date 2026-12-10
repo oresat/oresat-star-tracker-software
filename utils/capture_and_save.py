@@ -17,10 +17,10 @@ with open(capture_path, 'rb') as f:
     ctx_path = Path("/sys/devices/platform/prucam/context_settings")
 
     with open(ctx_path / "coarse_time") as ctx_fd:
-        coarse = ctx_fd.readline()
+        coarse = ctx_fd.readline().strip()
         print(coarse)
     with open(ctx_path / "fine_time") as ctx_fd:
-        fine = ctx_fd.readline()
+        fine = ctx_fd.readline().strip()
         print(fine)
 
     base_photo_name = "_".join(["test", str(coarse), str(fine), sha256[:8]])
