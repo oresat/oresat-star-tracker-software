@@ -3,12 +3,13 @@
 from PIL import Image, ImageFilter, ImageEnhance
 import numpy as np
 from pathlib import Path
+import os
 import sys
 import tty
 import termios
 
 capture_path = Path('/dev/prucam')
-
+capture_path = Path('test_4000_192_9a92e7bc.bin')
 
 def get_keystroke():
     fd = sys.stdin.fileno()
@@ -22,15 +23,17 @@ def get_keystroke():
     return char
 
 
-def print_img_as_ascii(img, binning=4):
+def print_img_as_ascii(img, discritization=4):
     small = img.resize((80, 30), Image.LANCZOS)
-    grayscaledef=" .:-=+*#%@@@@"
+    grayscaledef=" .:-=+*#%@"
+    os.system('cls' if os.name == 'nt' else 'clear')
     print("\r\033[H\033[K")
     sys.stdout.flush()
-    output = "\033[Ka\nb\nc\nd\ne\nf\n"
+    output = ""
     for y in range(small.height):
         for x in range(small.width):
-            output += grayscaledef[min(small.getpixel((x,y))//binning, 8)]
+            # FIXME: black values are repeated discritization times
+            output += grayscaledef[min(small.getpixel((x,y))//discritization, 8)]
         output += "\n\033[K"
     print(output)
 
@@ -52,29 +55,47 @@ if __name__ == "__main__":
     
     # inital values
     base=128
-    binning=4
+    discr=4
     xs=1280/2
     ys=960/2
     xw=80
     yw=30
-    cropped_on = True
+    cropped_on = False
 
     while True:
-        post = np.array(raw)
-        post[raw < base] = base
-        img = Image.fromarray(post - base)
-        if cropped_on:
-            cropped = img.crop((xs-xw/2, ys-yw/2, xs+xw/2, ys+yw/2))
-            print_img_as_ascii(cropped, binning)
-        else:
-            print_img_as_ascii(img, binning)
+        q0_raw, q25_raw, q50_raw, q75_raw, q100_raw = np.percentile(raw, [0, 25, 50, 75, 100])
+        img = Image.fromarray(raw)
+        # using Image.crop is just safer than accidentally indexing out of bounds
+        roi_img = img.crop([xs-xw/2, ys-yw/2, xs+xw/2, ys+yw/2]) if cropped_on else img
+        roi_arr = np.array(roi_img)
+        # get the percentiles early
+        q0, q25, q50, q75, q100 = np.percentile(roi_arr, [0, 25, 50, 75, 100])
+        # subtract the base blackvalue from the image without doing uint8 overflow
+        roi_arr[roi_arr < base] = base
+        shifted_roi_arr = roi_arr - base
+        print_img_as_ascii(Image.fromarray(shifted_roi_arr), discr)
 
         print("\033[KUser guide:")
         print("\033[K\tq to quit\t\tasdf to navigate (half window shift)")
-        print("\033[K\tf to toggle full image\tc to view cropped image")
-        print("\033[K\te to make image brighter\tr to make image darker")
-        print("\033[K\nInfo:")
-        print(f"\033[Kx: {xs}\ty: {ys}\tCropped: {cropped_on}\tBlack Value: {base}")
+        print("\033[KStats:")
+        print(f"\033[KFull quartiles: {q0_raw}, {q25_raw}, {q50_raw}, {q75_raw}, {q100_raw}")
+        print(f"\033[KCrop quartiles: {q0}, {q25}, {q50}, {q75}, {q100}")
+        print(f"\033[KYour Range: {base+discr}, {base+discr*10},")
+        print("\033[KInfo:")
+        print(f"\033[KCoords: {xs},{ys}; Cropped: {cropped_on}; Black Value: {base}; Discritization: {discr}")
+
+        recs = []
+        if base+discr > q100:
+            # if the black level is higher than the highest quartile, the screen is black
+            recs.append("Lower the black level")
+        if base+discr*10 < q0:
+            # if the upper rendered range is lower than the lowest quartile. the screen is white
+            recs.append("Increase the black level or discritization")
+
+        # TODO: add recommendation for contrast (too high vs too low)
+
+        print(f"\033[K\nRecommendations:")
+        print("\n".join(["\t" + rec for rec in recs]))
 
         key = get_keystroke()
         sys.stdout.flush()
@@ -87,11 +108,11 @@ if __name__ == "__main__":
         if key == "s":
             ys += yw/2
         if key == "z":
-            binning -= 1
-            if binning < 1:
-                binning = 1
+            discr -= 1
+            if discr < 1:
+                discr = 1
         if key == "x":
-            binning += 1
+            discr += 1
         if key == "e":
             base -= 16
             if base < 0:
