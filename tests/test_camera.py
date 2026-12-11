@@ -1,112 +1,58 @@
-"""
-
-Do tests with images that are NOT a star field
-"""
-
-import os
-import shutil
+from collections.abc import Generator
+from importlib.resources import as_file, files
+from pathlib import Path
 
 import pytest
 
-from oresat_star_tracker import camera
+from oresat_star_tracker.camera import Camera, CameraError, ColorCamera, MockCamera
 
 
-# SETUP AND TEARDOWN
-def setup_module(module):
-    """Sets up dev/prucam to be an image that is NOT a star field"""
-    # TODO: if directory does not exist, stop
-    images_dir = os.path.join(os.path.dirname(__file__), "images")
-
-    # TODO: Make a mocking directory
-
-    # TODO: If directory does not exist, stop
-    work_dir = os.path.join(os.path.dirname(__file__), "dev")
-
-    # move the binary to `dev/prucam`
-    # TODO: check that file exists before trying to copy it
-    shutil.copy(os.path.join(images_dir, "not_stars_img.bin"), os.path.join(work_dir, "prucam"))
+@pytest.fixture
+def cap_dev() -> Generator[Path]:
+    with as_file(files("oresat_star_tracker.data").joinpath("mock_img.bin")) as img:
+        yield img
 
 
-def teardown_module(module):
-    """Clears the binary file from dev/prucam"""
-    prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam")
-
-    # TODO: check that file exists
-    os.remove(prucam_dir)
-
-
-def test_setup():
-    """Ensures that the testing prucam path exists and is readable"""
-    prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam")
-
-    with open(prucam_dir, 'rb') as fd:
-        print(fd)
-        print("Opened prucam dir!")
+@pytest.fixture
+def dev_ctx(tmp_path: Path) -> Path:
+    (tmp_path / "x_size").write_text("1280", "ascii")
+    (tmp_path / "y_size").write_text("960", "ascii")
+    return tmp_path
 
 
-def test_basic_camera():
-    prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam")
-
-    test_cam = camera.RawCamera(
-        cap_dev=prucam_dir,
-    )
-
-    test_cam._read_raw()
+@pytest.mark.parametrize("camera", [Camera, ColorCamera])
+def test_camera(camera: type[Camera], cap_dev: Path, dev_ctx: Path) -> None:
+    img = camera(cap_dev, dev_ctx).capture()
+    assert img.ndim == 2
 
 
-def test_grayscale_camera():
-    prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam")
+@pytest.mark.parametrize("camera", [Camera, ColorCamera])
+def test_camera_failure(camera: type[Camera], cap_dev: Path, dev_ctx: Path) -> None:
+    with pytest.raises(CameraError):
+        camera(Path("invalid"), dev_ctx)
+    with pytest.raises(CameraError):
+        camera(cap_dev, Path("invalid"))
 
-    test_cam = camera.GrayscaleCamera(
-        cap_dev=prucam_dir,
-    )
-    test_cam._read_raw()
-    result = test_cam.capture_l()
-    assert result.ndim == 2
-    result = test_cam.capture_rgb()
-    assert result.ndim == 3
-    assert result.shape[2] == 3
-
-
-def test_grayscale_camera_failure():
-    """Test that the grayscale camera raises the appropreate errors."""
-    prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam_does_not_exist")
-
-    test_cam = camera.GrayscaleCamera(
-        cap_dev=prucam_dir,
-    )
-    with pytest.raises(FileNotFoundError):
-        test_cam._read_raw()
-    with pytest.raises(camera.CameraError):
-        test_cam.capture_l()
-    with pytest.raises(camera.CameraError):
-        test_cam.capture_rgb()
+    cam = camera(cap_dev, dev_ctx)
+    cam.cap_dev = Path("invalid")
+    with pytest.raises(CameraError):
+        cam.capture()
 
 
-def test_color_camera():
-    prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam")
-
-    test_cam = camera.ColorCamera(
-        cap_dev=prucam_dir,
-    )
-    test_cam._read_raw()
-    result = test_cam.capture_l()
-    assert result.ndim == 2
-    result = test_cam.capture_rgb()
-    assert result.ndim == 3
-    assert result.shape[2] == 3
+def test_mock_camera() -> None:
+    img = MockCamera().capture()
+    assert img.ndim == 2
 
 
-def test_color_camera_failure():
-    """Test that the color camera raises the appropreate errors."""
-    prucam_dir = os.path.join(os.path.dirname(__file__), "dev", "prucam_does_not_exist")
+def test_color_camera(cap_dev: Path, dev_ctx: Path) -> None:
+    cam = ColorCamera(cap_dev, dev_ctx)
+    rgb = cam.capture_rgb()
+    assert rgb.ndim == 3
+    assert rgb.shape[2] == 3
 
-    test_cam = camera.ColorCamera(
-        cap_dev=prucam_dir,
-    )
-    with pytest.raises(FileNotFoundError):
-        test_cam._read_raw()
-    with pytest.raises(camera.CameraError):
-        test_cam.capture_l()
-    with pytest.raises(camera.CameraError):
-        test_cam.capture_rgb()
+
+def test_color_camera_failure(cap_dev: Path, dev_ctx: Path) -> None:
+    cam = ColorCamera(cap_dev, dev_ctx)
+    cam.cap_dev = Path("invalid")
+    with pytest.raises(CameraError):
+        cam.capture_rgb()
