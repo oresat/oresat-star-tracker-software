@@ -1,10 +1,10 @@
 """Star Tracker App"""
 
 import os
+from importlib.metadata import version
 
 from olaf import app, olaf_run, olaf_setup, render_olaf_template, rest_api
 
-from . import __version__
 from .star_tracker_service import StarTrackerService
 
 
@@ -22,7 +22,7 @@ def main():
     mock_args = [i.lower() for i in args.mock_hw]
     mock_camera = "camera" in mock_args or "all" in mock_args
 
-    app.od["versions"]["sw_version"].value = __version__
+    app.od["versions"]["sw_version"].value = version("oresat_star_tracker")
 
     app.add_service(StarTrackerService(mock_camera))
 
