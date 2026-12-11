@@ -1,7 +1,7 @@
 """Star Tracker App"""
 
-import os
 from importlib.metadata import version
+from importlib.resources import as_file, files
 
 from olaf import app, olaf_run, olaf_setup, render_olaf_template, rest_api
 
@@ -9,15 +9,13 @@ from .star_tracker_service import StarTrackerService
 
 
 @rest_api.app.route("/star-tracker")
-def star_tracker_template():
+def star_tracker_template() -> str:
     """Render the star tracker web page."""
     return render_olaf_template("star_tracker.html", name="Star Tracker")
 
 
-def main():
+def main() -> None:
     """Star Tracker OLAF app main."""
-    path = os.path.dirname(os.path.abspath(__file__))
-
     args, _ = olaf_setup("star_tracker_1")
     mock_args = [i.lower() for i in args.mock_hw]
     mock_camera = "camera" in mock_args or "all" in mock_args
@@ -26,7 +24,8 @@ def main():
 
     app.add_service(StarTrackerService(mock_camera))
 
-    rest_api.add_template(f"{path}/templates/star_tracker.html")
+    with as_file(files("oresat_star_tracker.templates").joinpath("star_tracker.html")) as template:
+        rest_api.add_template(template)
 
     olaf_run()
 
