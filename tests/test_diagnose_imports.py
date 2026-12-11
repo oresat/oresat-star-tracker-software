@@ -17,3 +17,9 @@ def test_service_attributes_printout() -> None:
 
     print("Listing oresat_star_tracker.star_tracker_service attributes")
     print(dir(oresat_star_tracker.star_tracker_service))
+
+
+if __name__ == "__main__":
+    test_module_attributes_printout()
+    test_camera_attributes_printout()
+    test_service_attributes_printout()

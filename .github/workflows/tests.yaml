@@ -37,6 +37,10 @@ jobs:
           pip install --upgrade pip
           pip install . --group dev
 
+      - name: Check module attributes for _lost_core
+        run:
+          python tests/test_diagnose_imports.py
+
       - name: Check format with Ruff
         run: ruff format --check --diff .
 
