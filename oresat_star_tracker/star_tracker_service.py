@@ -119,34 +119,30 @@ class StarTrackerService(Service):
         logger.info(f"saved new capture {name}")
 
     def _filter(self, img: np.ndarray) -> bool:
-        # If both bounds are ignored, return
-        if self._lower_bound_obj.value == 0 and self._upper_bound_obj.value == 0:
+        if not self._filter_enable_obj.value:
             return True
 
-        # Convert the BGR image to grayscale
-        r, g, b = img[..., 0], img[..., 1], img[..., 2]
-        gray_img = (0.114 * b + 0.587 * g + 0.299 * r).astype(np.uint8)
+        lit_threshold = self._lower_bound_obj.value
+        dim_threshold = self._upper_bound_obj.value
+
+        # If both bounds are ignored, return
+        if not lit_threshold and not dim_threshold:
+            return True
 
         # Check that enough pixels are bright enough
-        if self._lower_bound_obj.value != 0:
-            logger.debug("There are not enough bright pixels.")
-            # Threshold the grayscale image for brightness check
-            bright_binary_image = np.where(gray_img > self._lower_bound_obj.value, 1, 0)
-            # Calculate the mean of lit pixels in the original grayscale image
-            lit_mean = np.mean(bright_binary_image) * 100
-
-            # Check if the mean exceeds the threshold
-            if lit_mean < self._lower_percentage_obj.value:
+        if lit_threshold:
+            lit_pixels = np.count_nonzero(img > lit_threshold)
+            lit_percent = (lit_pixels / img.size) * 100
+            if lit_percent < self._lower_percentage_obj.value:
+                logger.debug("There are not enough bright pixels.")
                 return False
 
         # Check that enough pixels are dim enough
-        if self._upper_bound_obj.value != 0:
-            # Threshold the grayscale image for dimness check
-            dim_binary_image = np.where(gray_img < self._upper_bound_obj.value, 1, 0)
-            # Calculate the mean of dim pixels in the original grayscale image
-            dim_mean = np.mean(dim_binary_image) * 100
-
-            if dim_mean < self._upper_percentage_obj.value:
+        if dim_threshold:
+            dim_pixels = np.count_nonzero(img < dim_threshold)
+            dim_percent = (dim_pixels / img.size) * 100
+            if dim_percent < self._upper_percentage_obj.value:
+                logger.debug("There are not enough dark pixels.")
                 return False
 
         return True
@@ -173,8 +169,7 @@ class StarTrackerService(Service):
 
             logger.debug("Data successfully retreived from camera.")
 
-            # Check if image passes filter
-            if not self._filter_enable_obj.value or not self._filter(gray_img):
+            if not self._filter(gray_img):
                 logger.debug("Capture did not pass filter.")
                 continue
 
