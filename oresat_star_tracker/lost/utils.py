@@ -4,8 +4,8 @@ from pathlib import Path
 def find_cli() -> Path:
     # return a path to the lost cli
 
-    root = Path(__file__).resolve().parents[2]
-    return root / "third_party" / "lost" / "lost"
+    parent_path = Path(__file__).resolve().parents[1]
+    return parent_path / "lost"
 
 
 def dict_flatten(dictionary: dict) -> list:

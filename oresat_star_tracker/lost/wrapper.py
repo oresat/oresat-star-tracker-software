@@ -25,6 +25,7 @@ from pathlib import Path
 from .types import PyDbConfig, TetraDbConfig
 from .utils import dict_flatten, find_cli
 
+# now the executable must point to somewhere
 cli = find_cli()
 cli_dir = cli.parent
 data_dir = Path(__file__).parents[2] / "data"
