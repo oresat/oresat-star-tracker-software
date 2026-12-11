@@ -63,10 +63,4 @@ target_compile_definitions(
 target_link_libraries(_lost_core PRIVATE ${CAIRO_LIBRARIES})
 target_link_options(_lost_core PRIVATE ${CAIRO_LDFLAGS_OTHER})
 
-add_custom_target(
-    lost_exe ALL
-    COMMAND make clean
-    COMMAND make release
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/third_party/lost")
-
 install(TARGETS _lost_core LIBRARY DESTINATION oresat_star_tracker)

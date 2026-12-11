@@ -37,6 +37,20 @@ jobs:
           pip install --upgrade pip
           pip install . --group dev
 
+      - name: Build lost release
+        run: |
+          cd third_party/lost/
+          make release
+          cd ../../
+
+      - name: Check that lost has been compiled and exists
+        run: |
+          if [ -f third-party/lost/lost ]; then
+            echo "Lost executable exists!"
+          else
+            echo "Lost executable does not exist!"
+          fi
+
       - name: Check module attributes for _lost_core
         run:
           python tests/test_diagnose_imports.py
