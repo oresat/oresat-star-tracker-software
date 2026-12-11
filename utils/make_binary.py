@@ -1,14 +1,11 @@
-import numpy as np
+#!/usr/bin/env python3
+from pathlib import Path
+
 from PIL import Image
 
-if __name__ == "__main__":
-    color_img = Image.open("mock_img.png")
-    color_img = color_img.convert("RGB")
-    print(color_img.size)
+color_img = Image.open("mock_img.png")
+color_img = color_img.convert("L")
+print(color_img.size)
 
-    values = np.array(color_img)
-
-    print(values.shape)
-
-    with open("mock_img.bin", "wb") as fd:
-        fd.write(values)
+with Path("mock_img.bin").open("wb") as fd:
+    fd.write(color_img.tobytes())
