@@ -1,8 +1,9 @@
 """Star Tracker service"""
 
-from enum import IntEnum
+from enum import Enum
 from io import BytesIO
-from time import monotonic, time
+from math import isnan
+from time import time
 
 import numpy as np
 import tifffile as tiff
@@ -13,7 +14,7 @@ from ._lost_core import estimate
 from .camera import Camera, CameraError, MockCamera
 
 
-class State(IntEnum):
+class State(Enum):
     """All star tracker states."""
 
     OFF = 0x0
@@ -35,7 +36,6 @@ STATE_TRANSISTIONS = {
     State.ERROR: [State.OFF],
 }
 """Valid status transistions."""
-# TODO: implement and modify state transitions
 
 
 class StarTrackerService(Service):
@@ -52,7 +52,7 @@ class StarTrackerService(Service):
 
         self._last_capture = None
 
-    def on_start(self):
+    def on_start(self) -> None:
         """Save references to OD"""
         # TODO: determine if the camera should be a color camera.
         # Initializing the camera may throw an exception so it's done here in on_start to not
@@ -93,16 +93,16 @@ class StarTrackerService(Service):
             "capture", "last_display_image", self._on_read_last_display_image, None
         )
 
-        self._state = State.BOOT
+        self._state = State.STANDBY
 
-    def on_stop(self):
+    def on_stop(self) -> None:
         """When service stops clear star tracking data."""
 
-        self._attitude_i_obj = 0
-        self._attitude_j_obj = 0
-        self._attitude_k_obj = 0
-        self._attitude_real_obj = 0
-        self._attitude_known_obj = 0
+        self._attitude_i_obj.value = 0
+        self._attitude_j_obj.value = 0
+        self._attitude_k_obj.value = 0
+        self._attitude_real_obj.value = 0
+        self._attitude_known_obj.value = False
         self._time_stamp_obj.value = 0
         self._last_capture = None
         self._last_capture_time.value = 0
@@ -168,54 +168,7 @@ class StarTrackerService(Service):
 
         return True
 
-    def _star_track(self):
-        """Star track once."""
-
-        # Take the image
-        ts = time()
-        try:
-            # capture specifically the grayscale image
-            gray_img = self._camera.capture()
-        except CameraError as e:
-            self._state = State.ERROR
-            logger.error("Camera capture failure")
-            logger.info(f"{e}")
-            logger.info(f"changing status: {self._state.name} -> {State.STANDBY.name}")
-            return
-
-        logger.debug("Data successfully retreived from camera.")
-
-        attitude_estimate = estimate(gray_img)
-        if not np.isnan(attitude_estimate[0]):
-            logger.debug("Successfully performed attitude estimate")
-            logger.debug(attitude_estimate)
-
-            self._attitude_i_obj.value = attitude_estimate[0]
-            self._attitude_j_obj.value = attitude_estimate[1]
-            self._attitude_k_obj.value = attitude_estimate[2]
-            self._attitude_real_obj.value = attitude_estimate[3]
-            self._attitude_known_obj.value = True
-
-            self._time_stamp_obj.value = int(ts)
-            self._last_capture_time.value = int(ts)
-            self._last_capture = gray_img
-
-            # Send the star tracker data TPDOs
-            self.node.send_tpdo(3)
-            self.node.send_tpdo(4)
-            self.node.send_tpdo(5)
-        else:
-            logger.warning("Attitude estimate was not successful!")
-
-        # If the frequency is 0, star track once
-        if self._capture_delay_obj.value == 0:
-            logger.info(f"changing status: {self._state.name} -> {State.STANDBY.name}")
-            self._state = State.STANDBY
-        else:
-            self.sleep_ms(self._capture_delay_obj.value)
-            logger.debug(f"Sleeping for {self._capture_delay_obj.value} ms")
-
-    def _capture_only_mode(self):
+    def _capture_only_mode(self) -> None:
         """Use camera for some amount of time."""
 
         logger.debug("Entering capture only mode")
@@ -260,17 +213,63 @@ class StarTrackerService(Service):
         logger.info(f"Changing status: {self._state.name} -> {State.STANDBY.name}")
         self._state = State.STANDBY
 
-    def on_loop(self):
-        if self._state == State.BOOT and monotonic() > 70:
+    def _star_track(self) -> None:
+        """Star track once."""
+
+        # Take the image
+        ts = time()
+        try:
+            # capture specifically the grayscale image
+            gray_img = self._camera.capture()
+        except CameraError as e:
+            self._state = State.ERROR
+            logger.error("Camera capture failure")
+            logger.info(f"{e}")
+            logger.info(f"changing status: {self._state.name} -> {State.STANDBY.name}")
+            return
+
+        logger.debug("Data successfully retreived from camera.")
+
+        i, j, k, r = estimate(gray_img)
+        if not isnan(i):
+            logger.debug("Successfully performed attitude estimate")
+            logger.debug(f"{i}, {j}, {k}, {r}")
+
+            self._attitude_i_obj.value = i
+            self._attitude_j_obj.value = j
+            self._attitude_k_obj.value = k
+            self._attitude_real_obj.value = r
+            self._attitude_known_obj.value = True
+
+            self._time_stamp_obj.value = int(ts)
+            self._last_capture_time.value = int(ts)
+            self._last_capture = gray_img
+
+            # Send the star tracker data TPDOs
+            self.node.send_tpdo(3)
+            self.node.send_tpdo(4)
+            self.node.send_tpdo(5)
+        else:
+            self._attitude_known_obj.value = False
+            logger.warning("Attitude estimate was not successful!")
+
+        # If the period is 0, star track once
+        if self._capture_delay_obj.value == 0:
+            logger.info(f"changing status: {self._state.name} -> {State.STANDBY.name}")
             self._state = State.STANDBY
-        elif self._state == State.STAR_TRACK:
+        else:
+            logger.debug(f"Sleeping for {self._capture_delay_obj.value} ms")
+            self.sleep_ms(self._capture_delay_obj.value)
+
+    def on_loop(self) -> None:
+        if self._state == State.STAR_TRACK:
             self._star_track()
         elif self._state == State.CAPTURE_ONLY:
             self._capture_only_mode()
         else:
             self.sleep(0.1)
 
-    def on_loop_error(self, error: Exception):
+    def on_loop_error(self, error: Exception) -> None:
         if error is CameraError:
             logger.critical(error)
             self._state = State.ERROR
@@ -285,7 +284,7 @@ class StarTrackerService(Service):
 
         return self._state.value
 
-    def on_write_status(self, value: int):
+    def on_write_status(self, value: int) -> None:
         """SDO write callback for star tracker status."""
         new_status = self._state
 
