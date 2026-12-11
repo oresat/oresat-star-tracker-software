@@ -46,5 +46,8 @@ jobs:
       - name: Typecheck with mypy
         run: mypy oresat_star_tracker tests
 
+      - name: Run tests with pytest
+        run: pytest
+
       - name: Test building pypi package
         run: python -m build

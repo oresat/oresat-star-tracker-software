@@ -10,7 +10,7 @@ from olaf import Node, Service, logger, new_oresat_file
 from PIL import Image
 
 from ._lost_core import estimate
-from .camera import CameraError, CameraState, GrayscaleCamera
+from .camera import Camera, CameraError, MockCamera
 
 
 class State(IntEnum):
@@ -43,19 +43,24 @@ class StarTrackerService(Service):
 
     node: Node
 
-    def __init__(self, cap_dev: str = "/dev/prucam", mock_hw: bool = False):
+    def __init__(self, mock_camera: bool) -> None:
         super().__init__()
 
         self._state = State.BOOT
 
-        # TODO: determine if the camera
-        # should be a color camera.
-        self._camera = GrayscaleCamera(cap_dev=cap_dev)
+        self._mock_camera = mock_camera
 
         self._last_capture = None
 
     def on_start(self):
         """Save references to OD"""
+        # TODO: determine if the camera should be a color camera.
+        # Initializing the camera may throw an exception so it's done here in on_start to not
+        # bring down the rest of olaf.
+        if self._mock_camera:
+            self._camera = MockCamera()
+        else:
+            self._camera = Camera()
 
         self.status_obj = self.node.od["status"]
 
@@ -170,7 +175,7 @@ class StarTrackerService(Service):
         ts = time()
         try:
             # capture specifically the grayscale image
-            gray_img = self._camera.capture_l()
+            gray_img = self._camera.capture()
         except CameraError as e:
             self._state = State.ERROR
             logger.error("Camera capture failure")
@@ -223,7 +228,7 @@ class StarTrackerService(Service):
         ):
             ts = time()
             try:
-                gray_img = self._camera.capture_l()
+                gray_img = self._camera.capture()
             except CameraError:
                 self._state = State.ERROR
                 logger.error("Camera capture failure")
@@ -284,17 +289,11 @@ class StarTrackerService(Service):
         """SDO write callback for star tracker status."""
         new_status = self._state
 
-        if self._camera.state == CameraState.LOCKOUT:
-            logger.error("Cannot transition camera to lockout state")
-        elif self._camera.state == CameraState.ERROR:
-            logger.error("Camera is in error state")
-            new_status = State.ERROR
-        else:
-            try:
-                new_status = State(value)
-            except ValueError:
-                logger.error(f"invalid state: {value}")
-                return
+        try:
+            new_status = State(value)
+        except ValueError:
+            logger.error(f"invalid state: {value}")
+            return
 
         if new_status == self._state:
             return  # nothing to change

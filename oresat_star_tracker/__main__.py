@@ -1,7 +1,6 @@
 """Star Tracker App"""
 
 import os
-from importlib.resources import files
 
 from olaf import app, olaf_run, olaf_setup, render_olaf_template, rest_api
 
@@ -25,14 +24,7 @@ def main():
 
     app.od["versions"]["sw_version"].value = __version__
 
-    if mock_camera:
-        # when mocking the camera, use the package data
-        cap_dev = str(files("oresat_star_tracker.data").joinpath("mock_img.bin"))
-    else:
-        # when not mocking the camera, use the prucam path
-        cap_dev = "/dev/prucam"
-
-    app.add_service(StarTrackerService(cap_dev, mock_camera))
+    app.add_service(StarTrackerService(mock_camera))
 
     rest_api.add_template(f"{path}/templates/star_tracker.html")
 
