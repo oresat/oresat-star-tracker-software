@@ -1,12 +1,14 @@
 import importlib
 import pkgutil
 
+
 def test_module_attributes_printout() -> None:
     print("Importing oresat_star_tracker module...")
     package = importlib.import_module("oresat_star_tracker")
     print("Iterating over module imports...")
     for item in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
         print("\t", item.name)
+
 
 def test_camera_attributes_printout() -> None:
     import oresat_star_tracker.camera
