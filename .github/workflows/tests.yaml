@@ -32,18 +32,38 @@ jobs:
           sudo apt update
           sudo apt install -y libcairo2-dev libeigen3-dev groff xxd
 
+      - name: Build lost release
+        run: |
+          cd third_party/lost/
+          make release
+          ls -lah
+          if [ -f lost ]; then
+            echo "Lost executable exists!"
+          else
+            echo "Lost executable does not exist!"
+          fi
+          cd ../../
+          ls -lah
+          if [ -f third-party/lost/lost ]; then
+            echo "Lost executable exists!"
+          else
+            echo "Lost executable does not exist!"
+          fi
+
+      - name: Check that lost still exists part 1
+        run: |
+          if [ -f third-party/lost/lost ]; then
+            echo "Lost executable exists!"
+          else
+            echo "Lost executable does not exist!"
+          fi
+
       - name: Install Python dependencies
         run: |
           pip install --upgrade pip
           pip install . --group dev
 
-      - name: Build lost release
-        run: |
-          cd third_party/lost/
-          make release
-          cd ../../
-
-      - name: Check that lost has been compiled and exists
+      - name: Check that lost still exists part 2
         run: |
           if [ -f third-party/lost/lost ]; then
             echo "Lost executable exists!"
