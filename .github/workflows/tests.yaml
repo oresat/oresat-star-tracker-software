@@ -50,23 +50,18 @@ jobs:
             echo "Lost executable does not exist!"
           fi
 
-      - name: Check that lost still exists part 1
-        run: |
-          ls -lah third_party/lost/
-          if [ -f third_party/lost/lost ]; then
-            echo "Lost executable exists!"
-          else
-            echo "Lost executable does not exist!"
-          fi
-
       - name: Install Python dependencies
         run: |
           pip install --upgrade pip
           pip install . --group dev
 
-      - name: Check that lost still exists part 2
-        run: |
-          ls -lah third_party/lost/
+      - name: Check that lost executable has been moved to site packages
+        run: | 
+          pwd
+          ls -lah /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/
+          ls -lah /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/third_party/
+          ls -lah /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/third_party/lost/
+          cd /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/
           if [ -f third_party/lost/lost ]; then
             echo "Lost executable exists!"
           else
