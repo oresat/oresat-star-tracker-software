@@ -5,6 +5,7 @@ from olaf import CanNetwork, Node
 from oresat_configs import Mission, OreSatConfig
 
 from oresat_star_tracker.star_tracker_service import StarTrackerService
+from oresat_star_tracker.camera import CameraError
 
 
 @pytest.fixture
@@ -36,8 +37,9 @@ def test_service_capture_only_mode(st_service):
 
 
 def test_service_capture_only_mode_failure(st_service_bad_cam):
-    """Tests that a bad camera capture is caught."""
-    st_service_bad_cam._capture_only_mode()
+    """Tests that a bad camera capture is reported."""
+    with pytest.raises(CameraError):
+        st_service_bad_cam._capture_only_mode()
 
 
 def test_service_star_track_mode(st_service):
@@ -45,5 +47,6 @@ def test_service_star_track_mode(st_service):
 
 
 def test_service_star_track_mode_failure(st_service_bad_cam):
-    """Tests that a bad camera capture is caught."""
-    st_service_bad_cam._star_track()
+    """Tests that a bad camera capture is reported."""
+    with pytest.raises(CameraError):
+        st_service_bad_cam._star_track()

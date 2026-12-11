@@ -147,7 +147,7 @@ class StarTrackerService(Service):
 
         return True
 
-    def _capture_only_mode(self) -> None:
+    def _capture_only_mode(self) -> State:
         """Use camera for some amount of time."""
 
         logger.debug("Entering capture only mode")
@@ -159,13 +159,7 @@ class StarTrackerService(Service):
             self._image_count_obj.value == 0 or img_count < self._image_count_obj.value
         ):
             ts = time()
-            try:
-                gray_img = self._camera.capture()
-            except CameraError:
-                self._state = State.ERROR
-                logger.error("Camera capture failure")
-                # logger.info(f"Changing status: {self._state.name} -> {State.STANDBY.name}")
-                return
+            gray_img = self._camera.capture()
 
             logger.debug("Data successfully retreived from camera.")
 
@@ -188,23 +182,14 @@ class StarTrackerService(Service):
         if img_count == 0:
             logger.info("No images taken, check camera mode settings and filter")
 
-        logger.info(f"Changing status: {self._state.name} -> {State.STANDBY.name}")
-        self._state = State.STANDBY
+        return State.STANDBY
 
-    def _star_track(self) -> None:
+    def _star_track(self) -> State:
         """Star track once."""
 
         # Take the image
         ts = time()
-        try:
-            # capture specifically the grayscale image
-            gray_img = self._camera.capture()
-        except CameraError as e:
-            self._state = State.ERROR
-            logger.error("Camera capture failure")
-            logger.info(f"{e}")
-            logger.info(f"changing status: {self._state.name} -> {State.STANDBY.name}")
-            return
+        gray_img = self._camera.capture()
 
         logger.debug("Data successfully retreived from camera.")
 
@@ -233,28 +218,33 @@ class StarTrackerService(Service):
 
         # If the period is 0, star track once
         if self._capture_delay_obj.value == 0:
-            logger.info(f"changing status: {self._state.name} -> {State.STANDBY.name}")
-            self._state = State.STANDBY
-        else:
-            logger.debug(f"Sleeping for {self._capture_delay_obj.value} ms")
-            self.sleep_ms(self._capture_delay_obj.value)
+            return State.STANDBY
+        logger.debug(f"Sleeping for {self._capture_delay_obj.value} ms")
+        self.sleep_ms(self._capture_delay_obj.value)
+        return State.STAR_TRACK
 
     def on_loop(self) -> None:
-        if self._state == State.STAR_TRACK:
-            self._star_track()
-        elif self._state == State.CAPTURE_ONLY:
-            self._capture_only_mode()
-        else:
-            self.sleep(0.1)
+        try:
+            if self._state == State.STAR_TRACK:
+                new_state = self._star_track()
+            elif self._state == State.CAPTURE_ONLY:
+                new_state = self._capture_only_mode()
+            else:
+                self.sleep(0.1)
+        except CameraError as e:
+            logger.error(e)
+            new_state = State.ERROR
+
+        if new_state != self._state:
+            if new_state not in STATE_TRANSISTIONS[self._state]:
+                logger.error(f"invalid state change: {self._state.name} -> {new_state.name}")
+            else:
+                logger.info(f"changing state: {self._state.name} -> {new_state.name}")
+            self._state = new_state
 
     def on_loop_error(self, error: Exception) -> None:
-        if error is CameraError:
-            logger.critical(error)
-            self._state = State.ERROR
-        elif error is ValueError:
-            logger.error(error)
-        else:
-            logger.critical(f"Unkown error {error}")
+        logger.critical(f"Unkown error {error}")
+        logger.info(f"changing state: {self._state.name} -> {State.ERROR.name}")
         self._state = State.ERROR
 
     def on_read_status(self) -> int:
@@ -264,8 +254,6 @@ class StarTrackerService(Service):
 
     def on_write_status(self, value: int) -> None:
         """SDO write callback for star tracker status."""
-        new_status = self._state
-
         try:
             new_status = State(value)
         except ValueError:
@@ -280,7 +268,7 @@ class StarTrackerService(Service):
             return
 
         if new_status not in STATE_TRANSISTIONS[self._state]:
-            logger.error(f"invalid status change: {self._state.name} -> {new_status.name}")
+            logger.error(f"invalid state change: {self._state.name} -> {new_status.name}")
             return
 
         # When entering low power status, turn on low power mode
@@ -292,7 +280,7 @@ class StarTrackerService(Service):
         #    set_cpufreq_gov('performance')
         #    # Turn on PRUs/sensor
 
-        logger.info(f"changing status: {self._state.name} -> {new_status.name}")
+        logger.info(f"changing state: {self._state.name} -> {new_status.name}")
         self._state = new_status
 
     def _on_read_last_display_image(self) -> bytes:
