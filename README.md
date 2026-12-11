@@ -20,7 +20,11 @@ If you have already cloned this repository, install submodules with
 git submodule update --init --recursive
 ```
 
-Compile the lost executable.
+Compile the lost executable. The following modules are needed
+```
+$ sudo apt install libcairo2-dev libeigen3-dev groff xxd
+```
+
 
 Install Python dependenies
 
