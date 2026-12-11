@@ -13,7 +13,8 @@ from canopen.objectdictionary import ODRecord
 from olaf import Node, Service, logger, new_oresat_file
 from PIL import Image
 
-from ._lost_core import estimate
+from oresat_star_tracker._lost_core import estimate
+
 from .camera import Camera, CameraError, MockCamera
 
 
