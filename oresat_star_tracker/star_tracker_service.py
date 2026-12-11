@@ -3,10 +3,11 @@
 from enum import Enum
 from io import BytesIO
 from math import isnan
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import time
 
 import numpy as np
-import tifffile as tiff
 from olaf import Node, Service, logger, new_oresat_file
 from PIL import Image
 
@@ -108,32 +109,14 @@ class StarTrackerService(Service):
         self._last_capture_time.value = 0
         self._state = State.OFF
 
-    def _encode_compress_tiff(self, data: np.ndarray, meta=None) -> np.ndarray:
-        """Encode as an compress tiff."""
-
-        buff = BytesIO()
-        tiff.imwrite(
-            buff,
-            data,
-            dtype=data.dtype,
-            metadata=meta,
-        )
-
-        # Get the encoded TIFF data from the memory file
-        encoded_data = buff.getvalue()
-
-        # Convert the encoded TIFF data to a NumPy array
-        return np.frombuffer(encoded_data, dtype=data.dtype)
-
-    def _save_to_cache(self, file_keyword: str, encoded_data: np.ndarray, ext: str = ".tiff"):
-        # save capture
-        name = "/tmp/" + new_oresat_file(file_keyword, ext=ext)
-        with open(name, "wb") as f:
-            f.write(encoded_data.tobytes())
+    def _save_to_cache(self, file_keyword: str, data: np.ndarray) -> None:
+        name = new_oresat_file(file_keyword, ext=".tiff")
+        im = Image.fromarray(data)
+        with TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir, name)
+            im.save(path, format="tiff")
+            self.node.fread_cache.add(path, consume=True)
         logger.info(f"saved new capture {name}")
-
-        # add capture to fread cache
-        self.node.fread_cache.add(name, consume=True)
 
     def _filter(self, img: np.ndarray) -> bool:
         # If both bounds are ignored, return
@@ -202,7 +185,7 @@ class StarTrackerService(Service):
             logger.debug(f"Last capture time: {self._last_capture_time.value}")
 
             if self._save_obj.value:
-                self._save_to_cache("img", self._encode_compress_tiff(gray_img))  # Save image
+                self._save_to_cache("img", gray_img)
                 logger.debug("Saved image to cache")
 
             self.sleep_ms(self._capture_delay_obj.value)

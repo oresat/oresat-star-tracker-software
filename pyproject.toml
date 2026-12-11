@@ -24,7 +24,6 @@ dependencies = [
     "numpy",
     "pillow",
     "oresat-olaf>=3.7.2",
-    "tifffile",
 ]
 
 [dependency-groups]
