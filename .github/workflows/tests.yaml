@@ -43,8 +43,8 @@ jobs:
             echo "Lost executable does not exist!"
           fi
           cd ../../
-          ls -lah
-          if [ -f third-party/lost/lost ]; then
+          ls -lah third_party/lost/
+          if [ -f third_party/lost/lost ]; then
             echo "Lost executable exists!"
           else
             echo "Lost executable does not exist!"
@@ -52,7 +52,8 @@ jobs:
 
       - name: Check that lost still exists part 1
         run: |
-          if [ -f third-party/lost/lost ]; then
+          ls -lah third_party/lost/
+          if [ -f third_party/lost/lost ]; then
             echo "Lost executable exists!"
           else
             echo "Lost executable does not exist!"
@@ -65,7 +66,8 @@ jobs:
 
       - name: Check that lost still exists part 2
         run: |
-          if [ -f third-party/lost/lost ]; then
+          ls -lah third_party/lost/
+          if [ -f third_party/lost/lost ]; then
             echo "Lost executable exists!"
           else
             echo "Lost executable does not exist!"
