@@ -20,12 +20,12 @@ def main() -> None:
     mock_args = [i.lower() for i in args.mock_hw]
     mock_camera = "camera" in mock_args or "all" in mock_args
 
-    app.od["versions"]["sw_version"].value = version("oresat_star_tracker")
+    app.od["versions"]["sw_version"].value = version("oresat_star_tracker")  # type: ignore[index]
 
     app.add_service(StarTrackerService(mock_camera))
 
     with as_file(files("oresat_star_tracker.templates").joinpath("star_tracker.html")) as template:
-        rest_api.add_template(template)
+        rest_api.add_template(str(template))
 
     olaf_run()
 

@@ -8,6 +8,8 @@ from tempfile import TemporaryDirectory
 from time import time
 
 import numpy as np
+import numpy.typing as npt
+from canopen.objectdictionary import ODRecord
 from olaf import Node, Service, logger, new_oresat_file
 from PIL import Image
 
@@ -51,21 +53,22 @@ class StarTrackerService(Service):
 
         self._mock_camera = mock_camera
 
-        self._last_capture = None
+        self._last_capture: npt.NDArray[np.uint8] | None = None
 
     def on_start(self) -> None:
         """Save references to OD"""
         # TODO: determine if the camera should be a color camera.
         # Initializing the camera may throw an exception so it's done here in on_start to not
         # bring down the rest of olaf.
-        if self._mock_camera:
-            self._camera = MockCamera()
-        else:
+        if not self._mock_camera:
             self._camera = Camera()
+        else:
+            self._camera = MockCamera()
 
         self.status_obj = self.node.od["status"]
 
         orientation_rec = self.node.od["orientation"]
+        assert isinstance(orientation_rec, ODRecord)
         self._attitude_i_obj = orientation_rec["attitude_i"]
         self._attitude_j_obj = orientation_rec["attitude_j"]
         self._attitude_k_obj = orientation_rec["attitude_k"]
@@ -74,6 +77,7 @@ class StarTrackerService(Service):
         self._time_stamp_obj = orientation_rec["time_since_midnight"]
 
         capture_rec = self.node.od["capture"]
+        assert isinstance(capture_rec, ODRecord)
         self._capture_delay_obj = capture_rec["delay"]
         self._capture_duration_obj = capture_rec["duration"]
         self._image_count_obj = capture_rec["num_of_images"]
@@ -81,13 +85,12 @@ class StarTrackerService(Service):
         self._save_obj = capture_rec["save_captures"]
 
         filter_rec = self.node.od["capture_filter"]
+        assert isinstance(filter_rec, ODRecord)
         self._filter_enable_obj = filter_rec["enable"]
-
-        image_filter_rec = self.node.od["capture_filter"]
-        self._lower_bound_obj = image_filter_rec["lower_bound"]
-        self._lower_percentage_obj = image_filter_rec["lower_percentage"]
-        self._upper_bound_obj = image_filter_rec["upper_bound"]
-        self._upper_percentage_obj = image_filter_rec["upper_percentage"]
+        self._lower_bound_obj = filter_rec["lower_bound"]
+        self._lower_percentage_obj = filter_rec["lower_percentage"]
+        self._upper_bound_obj = filter_rec["upper_bound"]
+        self._upper_percentage_obj = filter_rec["upper_percentage"]
 
         self.node.add_sdo_callbacks("status", None, self.on_read_status, self.on_write_status)
         self.node.add_sdo_callbacks(
@@ -123,25 +126,27 @@ class StarTrackerService(Service):
             return True
 
         lit_threshold = self._lower_bound_obj.value
+        lit_percentage = self._lower_percentage_obj.value
         dim_threshold = self._upper_bound_obj.value
+        dim_percentage = self._upper_percentage_obj.value
 
         # If both bounds are ignored, return
         if not lit_threshold and not dim_threshold:
             return True
 
         # Check that enough pixels are bright enough
-        if lit_threshold:
+        if lit_threshold and lit_percentage is not None:
             lit_pixels = np.count_nonzero(img > lit_threshold)
             lit_percent = (lit_pixels / img.size) * 100
-            if lit_percent < self._lower_percentage_obj.value:
+            if lit_percent < lit_percentage:
                 logger.debug("There are not enough bright pixels.")
                 return False
 
         # Check that enough pixels are dim enough
-        if dim_threshold:
+        if dim_threshold and dim_percentage is not None:
             dim_pixels = np.count_nonzero(img < dim_threshold)
             dim_percent = (dim_pixels / img.size) * 100
-            if dim_percent < self._upper_percentage_obj.value:
+            if dim_percent < dim_percentage:
                 logger.debug("There are not enough dark pixels.")
                 return False
 
@@ -154,10 +159,15 @@ class StarTrackerService(Service):
         img_count = 0
         start_timestamp = time()
 
+        duration = self._capture_duration_obj.value
+        count = self._image_count_obj.value
+        delay = self._capture_delay_obj.value
+        if duration is None or count is None or delay is None:
+            logger.warning("Invalid capture config")
+            return State.ERROR
+
         # Take images until either time runs out or image count has been reached
-        while time() - start_timestamp < self._capture_duration_obj.value and (
-            self._image_count_obj.value == 0 or img_count < self._image_count_obj.value
-        ):
+        while time() - start_timestamp < duration and (count == 0 or img_count < count):
             ts = time()
             gray_img = self._camera.capture()
 
@@ -177,7 +187,7 @@ class StarTrackerService(Service):
                 self._save_to_cache("img", gray_img)
                 logger.debug("Saved image to cache")
 
-            self.sleep_ms(self._capture_delay_obj.value)
+            self.sleep_ms(delay)
 
         if img_count == 0:
             logger.info("No images taken, check camera mode settings and filter")
@@ -216,11 +226,12 @@ class StarTrackerService(Service):
             self._attitude_known_obj.value = False
             logger.warning("Attitude estimate was not successful!")
 
-        # If the period is 0, star track once
-        if self._capture_delay_obj.value == 0:
+        delay = self._capture_delay_obj.value
+        # If the period is 0 or None, star track once
+        if not delay:
             return State.STANDBY
-        logger.debug(f"Sleeping for {self._capture_delay_obj.value} ms")
-        self.sleep_ms(self._capture_delay_obj.value)
+        logger.debug(f"Sleeping for {delay} ms")
+        self.sleep_ms(delay)
         return State.STAR_TRACK
 
     def on_loop(self) -> None:
