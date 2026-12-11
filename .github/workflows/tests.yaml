@@ -30,12 +30,47 @@ jobs:
       - name: Install LOST dependencies
         run: |
           sudo apt update
-          sudo apt install -y libcairo2-dev libeigen3-dev
+          sudo apt install -y libcairo2-dev libeigen3-dev groff xxd
+
+      - name: Build lost release
+        run: |
+          cd third_party/lost/
+          make release
+          ls -lah
+          if [ -f lost ]; then
+            echo "Lost executable exists!"
+          else
+            echo "Lost executable does not exist!"
+          fi
+          cd ../../
+          ls -lah third_party/lost/
+          if [ -f third_party/lost/lost ]; then
+            echo "Lost executable exists!"
+          else
+            echo "Lost executable does not exist!"
+          fi
 
       - name: Install Python dependencies
         run: |
           pip install --upgrade pip
           pip install . --group dev
+
+      - name: Check that lost executable has been moved to site packages
+        run: | 
+          pwd
+          ls -lah /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/
+          ls -lah /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/third_party/
+          ls -lah /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/third_party/lost/
+          cd /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/
+          if [ -f third_party/lost/lost ]; then
+            echo "Lost executable exists!"
+          else
+            echo "Lost executable does not exist!"
+          fi
+
+      - name: Check module attributes for _lost_core
+        run:
+          python tests/test_diagnose_imports.py
 
       - name: Check format with Ruff
         run: ruff format --check --diff .
@@ -45,6 +80,9 @@ jobs:
 
       - name: Typecheck with mypy
         run: mypy oresat_star_tracker tests
+
+      - name: Run tests with pytest with outputs
+        run: pytest -s
 
       - name: Test building pypi package
         run: python -m build
