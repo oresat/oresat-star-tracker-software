@@ -72,7 +72,7 @@ private:
 
 PipelineOptions mission_pipeline_options() {
   PipelineOptions o;
-  o.png = "";
+  o.png = {""};
   o.focalLength = 16;
   o.pixelSize = DECIMAL(3.75);
   o.centroidAlgo = "cog";

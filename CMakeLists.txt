@@ -29,7 +29,7 @@ endforeach()
 install(FILES "${CMAKE_SOURCE_DIR}/oresat_star_tracker/data/bright-star-catalog.tsv"
         DESTINATION "${Python_SITELIB}/oresat_star_tracker/data")
 
-install(FILES "${CMAKE_SOURCE_DIR}/oresat_star_tracker/data/py-database.dat"
+install(FILES "${CMAKE_SOURCE_DIR}/oresat_star_tracker/data/db-070-10000-080-kvector-50-150-10000.dat"
         DESTINATION "${Python_SITELIB}/oresat_star_tracker/data")
 
 set(LOST_SRC_DIR "${CMAKE_SOURCE_DIR}/third_party/lost/src")
@@ -50,7 +50,7 @@ target_compile_options(lost_objects PUBLIC ${CAIRO_CFLAGS_OTHER})
 target_include_directories(lost_objects PUBLIC ${CAIRO_INCLUDE_DIRS})
 
 set(ORESAT_LOST_DB
-    "${Python_SITELIB}/oresat_star_tracker/data/py-database.dat")
+    "${Python_SITELIB}/oresat_star_tracker/data/db-070-10000-080-kvector-50-150-10000.dat")
 set(ORESAT_LOST_BSC
     "${Python_SITELIB}/oresat_star_tracker/data/bright-star-catalog.tsv")
 

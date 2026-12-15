@@ -33,18 +33,28 @@ jobs:
           sudo apt install -y libcairo2-dev libeigen3-dev
 
       - name: Install Python dependencies
+        id: dependencies
         run: |
           pip install --upgrade pip
           pip install . --group dev
 
       - name: Check format with Ruff
+        if: always() && steps.dependencies.conclusion == 'success'
         run: ruff format --check --diff .
 
       - name: Lint with Ruff
+        if: always() && steps.dependencies.conclusion == 'success'
         run: ruff check
 
       - name: Typecheck with mypy
+        if: always() && steps.dependencies.conclusion == 'success'
         run: mypy oresat_star_tracker tests
 
-      - name: Test building pypi package
-        run: python -m build
+      - name: Run tests with pytest
+        if: always() && steps.dependencies.conclusion == 'success'
+        # Because the star-tracker has pybind11 modules in it that only get
+        # built when the package is built and so only live in the installed
+        # package, and also that this project isn't using the src/ layout, we
+        # need to tell pytest to prefer the installed package over the local
+        # package in oresat_sta_tracker/
+        run: pytest --import-mode=importlib

@@ -138,6 +138,3 @@ dmypy.json
 
 # MacOS
 .DS_Store
-
-# setuptools-scm
-_version.py

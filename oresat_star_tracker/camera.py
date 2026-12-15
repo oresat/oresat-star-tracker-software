@@ -1,21 +1,12 @@
 """Star tracker AR013x camera"""
 
-from enum import Enum
-from importlib.resources import path
+from importlib.resources import as_file, files
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import numpy.typing as npt
 from olaf import logger
-from PIL import Image
-
-
-class CameraState(Enum):
-    STANDBY = 1
-    RUNNING = 2
-    LOCKOUT = 3
-    NOT_FOUND = 4
-    ERROR = 5
 
 
 class CameraError(Exception):
@@ -23,35 +14,40 @@ class CameraError(Exception):
 
 
 class Camera:
-    """Star tracker AR013x camera"""
+    """Star tracker AR013x camera."""
 
-    cap_dev = Path("/dev/prucam")
+    def __init__(
+        self,
+        cap_dev: Path | None = None,
+        dev_ctx: Path | None = None,
+    ) -> None:
+        """
+        Parameters
+        ----------
+        cap_dev: path for image capture
+        dev_ctx: path for camera context settings
+        """
 
-    # defaults to the resolution of the AR013x image sensor
-    x_size = 1280
-    y_size = 960
+        self.cap_dev = cap_dev or Path("/dev/prucam")
+        self.dev_ctx = dev_ctx or Path("/sys/devices/plaform/prudev/context_settings")
 
-    # assumes one pixel corresponds to one byte
-    n_pixels = x_size * y_size
-
-    def __init__(self):
         if not self.cap_dev.exists():
-            self._state = CameraState.NOT_FOUND
-            logger.error("Could not find capture device")
-            return
+            logger.error(f"Could not find capture device at {self.cap_dev}")
+            raise CameraError("cap_dev not found")
 
-        self._state = CameraState.RUNNING
-        logger.info("Camera is unlocked")
-        # read camera paramaters from sysfs
-        dev_ctx = Path("/sys/devices/platform/prudev/context_settings")
-        self.x_size = int((dev_ctx / "x_size").read_text())
-        self.y_size = int((dev_ctx / "y_size").read_text())
+        if not self.dev_ctx.exists():
+            logger.warning(f"Camera context {self.dev_ctx} does not exist, using default values.")
+            raise CameraError("dev_ctx not found")
+
+        logger.debug(f"Context settings path is set to {self.dev_ctx}")
+        # Default resolution x_size: 1280, y_size: 960
+        self.x_size = int((self.dev_ctx / "x_size").read_text())
+        self.y_size = int((self.dev_ctx / "y_size").read_text())
         self.n_pixels = self.x_size * self.y_size
-
-        logger.debug(f"Camera resolution is {self.x_size}x{self.y_size}")
+        logger.debug(f"Camera resolution is {self.x_size}x{self.y_size}, {self.n_pixels} total.")
 
     def capture(self) -> npt.NDArray[np.uint8]:
-        """Capture an image
+        """Capture a grayscale image.
 
         Raises
         ------
@@ -64,52 +60,53 @@ class Camera:
             image data in numpy array
         """
 
-        if self._state != CameraState.RUNNING:
-            raise CameraError(f"Camera error; state is {self._state}")
-        logger.info("capturing image")
-
-        raw = self._read_raw()
-        return _demosaicing_CFA_Bayer_bilinear(raw)
-
-    def _read_raw(self) -> npt.NDArray[np.uint8]:
-        with open(self.cap_dev, 'rb') as cam:
-            data = cam.read(self.n_pixels)
-
-        return np.frombuffer(data, np.uint8).reshape(self.x_size, self.y_size)
-
-    @property
-    def state(self) -> CameraState:
-        return self._state
+        logger.info("Capturing image...")
+        try:
+            with self.cap_dev.open("rb") as cam:
+                data = cam.read(self.n_pixels)
+        except Exception as e:
+            raise CameraError from e
+        logger.debug(f"Read {len(data)} from camera.")
+        # Note: the camera reads the array as size (Y, X), NOT (X, Y)
+        # for a grayscale camera, the grayscale is the raw pixel readout.
+        return np.frombuffer(data, np.uint8).reshape(self.y_size, self.x_size)
 
 
 class MockCamera(Camera):
-    _mock_img: npt.NDArray[np.uint8]
-    _bayered_mock_img: npt.NDArray[np.uint8]
+    def __init__(self) -> None:
+        with (
+            as_file(files("oresat_star_tracker.data").joinpath("mock_img.bin")) as cap_dev,
+            TemporaryDirectory() as tmpdir,
+        ):
+            dev_ctx = Path(tmpdir)
+            (dev_ctx / "x_size").write_text("1280", "ascii")
+            (dev_ctx / "y_size").write_text("960", "ascii")
+            super().__init__(cap_dev, dev_ctx)
 
-    def __init__(self):
-        with path("oresat_star_tracker.data", "mock_img.png") as mock_img:
-            self._mock_img = np.array(Image.open(mock_img))
 
-        with path("oresat_star_tracker.data", "bayered_mock_img.png") as bayered_mock_img:
-            self._bayered_mock_img = np.array(Image.open(bayered_mock_img))
-
-        self._state = CameraState.RUNNING
+class ColorCamera(Camera):
+    def capture_rgb(self) -> npt.NDArray[np.uint8]:
+        """Capture an rgb image (y by x by 3)."""
+        return _demosaicing_cfa_bayer_bilinear(super().capture())
 
     def capture(self) -> npt.NDArray[np.uint8]:
-        if self._state != CameraState.RUNNING:
-            raise CameraError(f"Camera error; state is {self._state}")
-        return self._mock_img
+        """Capture a grayscale image (y by x by 1)."""
+        color = self.capture_rgb()
+
+        r, g, b = color[..., 0], color[..., 1], color[..., 2]
+        # See https://www.w3.org/Graphics/Color/sRGB eqn 1.8
+        return (0.114 * b + 0.587 * g + 0.299 * r).astype(np.uint8)
 
 
-def _demosaicing_CFA_Bayer_bilinear(CFA: npt.NDArray[np.uint8]) -> npt.NDArray[np.uint8]:
+def _demosaicing_cfa_bayer_bilinear(cfa: npt.NDArray[np.uint8]) -> npt.NDArray[np.uint8]:
     """
-    Bilinear Bayer CFA Demosaicing
+    Bilinear Bayer CFA Demosaicing.
 
     *Bayer* CFA (Color Filter Array) bilinear demosaicing.
 
     Parameters
     ----------
-    CFA : np.ndarray[np.uint8]
+    cfa : np.ndarray[np.uint8]
         raw bayer filtered bytes
 
     References
@@ -122,7 +119,7 @@ def _demosaicing_CFA_Bayer_bilinear(CFA: npt.NDArray[np.uint8]) -> npt.NDArray[n
     __license__ = "BSD-3-Clause - https://opensource.org/licenses/BSD-3-Clause"  # noqa: F841
 
     # increase width to prevent overflow
-    cfa_int = CFA.astype(np.int32)
+    cfa_int = cfa.astype(np.int32)
 
     # pixels on the boundary lack color information from their neighbors,
     # so we crop the image when demosaicing.
@@ -142,9 +139,9 @@ def _demosaicing_CFA_Bayer_bilinear(CFA: npt.NDArray[np.uint8]) -> npt.NDArray[n
     dr = cfa_int[2:, 2:]
 
     # initialize empty native channels for the cropped size
-    R = np.zeros((h, w), dtype=np.int32)
-    G = np.zeros((h, w), dtype=np.int32)
-    B = np.zeros((h, w), dtype=np.int32)
+    R = np.zeros((h, w), dtype=np.int32)  # noqa: N806
+    G = np.zeros((h, w), dtype=np.int32)  # noqa: N806
+    B = np.zeros((h, w), dtype=np.int32)  # noqa: N806
 
     # mask out red, green, and blue channels from the cropped image
     B[0::2, 0::2] = img[0::2, 0::2]
@@ -153,7 +150,7 @@ def _demosaicing_CFA_Bayer_bilinear(CFA: npt.NDArray[np.uint8]) -> npt.NDArray[n
     R[1::2, 1::2] = img[1::2, 1::2]
 
     # interpolate green channel (average 4 orthogonal neighbors)
-    G_smooth = (up + down + left + right) // 4
+    G_smooth = (up + down + left + right) // 4  # noqa: N806
     G[0::2, 0::2] = G_smooth[0::2, 0::2]  # Fill missing Green at Blue sites
     G[1::2, 1::2] = G_smooth[1::2, 1::2]  # Fill missing Green at Red sites
 
