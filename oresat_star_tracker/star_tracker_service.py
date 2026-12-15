@@ -241,6 +241,7 @@ class StarTrackerService(Service):
             elif self._state == State.CAPTURE_ONLY:
                 new_state = self._capture_only_mode()
             else:
+                new_state = self._state
                 self.sleep(0.1)
         except CameraError as e:
             logger.error(e)
