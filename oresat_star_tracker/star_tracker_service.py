@@ -306,10 +306,7 @@ class StarTrackerService(Service):
 
         data = np.copy(self._last_capture)
 
-        # downscale image
         img = Image.fromarray(data, mode="L")
-        img.thumbnail((640, 480), Image.Resampling.LANCZOS)
-        logger.debug("Successfully downscaled image to 640x480")
 
         buff = BytesIO()
         img.save(buff, format="PNG")
