@@ -29,7 +29,7 @@ class Camera:
         """
 
         self.cap_dev = cap_dev or Path("/dev/prucam")
-        self.dev_ctx = dev_ctx or Path("/sys/devices/plaform/prucam/context_settings")
+        self.dev_ctx = dev_ctx or Path("/sys/devices/platform/prucam/context_settings")
 
         if not self.cap_dev.exists():
             logger.error(f"Could not find capture device at {self.cap_dev}")
