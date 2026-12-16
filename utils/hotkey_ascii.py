@@ -24,7 +24,7 @@ def get_keystroke():
 
 
 def print_img_as_ascii(img, discritization=4):
-    small = img.resize((80, 30), Image.LANCZOS)
+    small = img.resize((80, 20), Image.LANCZOS)
     grayscaledef=" .:-=+*#%@"
     os.system('cls' if os.name == 'nt' else 'clear')
     print("\r\033[H\033[K")
@@ -56,17 +56,19 @@ if __name__ == "__main__":
     # inital values
     base=128
     discr=4
+    zout=1
     xs=1280/2
     ys=960/2
     xw=80
-    yw=30
+    yw=20
     cropped_on = False
+    help_on = False
 
     while True:
         q0_raw, q25_raw, q50_raw, q75_raw, q100_raw = np.percentile(raw, [0, 25, 50, 75, 100])
         img = Image.fromarray(raw)
         # using Image.crop is just safer than accidentally indexing out of bounds
-        roi_img = img.crop([xs-xw/2, ys-yw/2, xs+xw/2, ys+yw/2]) if cropped_on else img
+        roi_img = img.crop([xs-zout*xw/2, ys-zout*yw/2, xs+zout*xw/2, ys+zout*yw/2]) if cropped_on else img
         roi_arr = np.array(roi_img)
         # get the percentiles early
         q0, q25, q50, q75, q100 = np.percentile(roi_arr, [0, 25, 50, 75, 100])
@@ -75,15 +77,20 @@ if __name__ == "__main__":
         shifted_roi_arr = roi_arr - base
         print_img_as_ascii(Image.fromarray(shifted_roi_arr), discr)
 
-        print("\033[KUser guide:")
-        print("\033[K\tq to quit\t\tasdf to navigate (half window shift)")
+        sys.stdout.flush()
+
+        print("\033[KPress h to toggle help.")
+        if help_on:
+            print("\033[KUser guide:")
+            print("\033[Kq to quit\tasdf: navigate the cropped image\tf: toggle full image")
+            print("\033[Ke: +16 black level; r: +1 black level; t: -1 black level, y: -16 black level")
         print("\033[KStats:")
         print(f"\033[KFull quartiles: {q0_raw}, {q25_raw}, {q50_raw}, {q75_raw}, {q100_raw}")
         print(f"\033[KCrop quartiles: {q0}, {q25}, {q50}, {q75}, {q100}")
         print(f"\033[KYour Range: {base+discr}, {base+discr*10},")
         print("\033[KInfo:")
         print(f"\033[KCoords: {xs},{ys}; Cropped: {cropped_on}; Black Value: {base}; Discritization: {discr}")
-
+        print("\033[K\n\033[K\n\033[K\n\033[K\n\033[K\n\033[K\n")
         recs = []
         if base+discr > q100:
             # if the black level is higher than the highest quartile, the screen is black
@@ -99,6 +106,8 @@ if __name__ == "__main__":
 
         key = get_keystroke()
         sys.stdout.flush()
+        if key == "h":
+            help_on = not help_on
         if key == "a":
             xs -= xw/2
         if key == "w":
@@ -108,11 +117,13 @@ if __name__ == "__main__":
         if key == "s":
             ys += yw/2
         if key == "z":
-            discr -= 1
-            if discr < 1:
-                discr = 1
+            # zoom out
+            zout += 1
         if key == "x":
-            discr += 1
+            # zoom in
+            zout -= 1
+            if zout < 1:
+                zout = 1
         if key == "e":
             base -= 16
             if base < 0:
@@ -130,9 +141,16 @@ if __name__ == "__main__":
             if base > 255:
                 base = 255
         if key == "f":
-            cropped_on = False
+            # toggle full image
+            cropped_on = not cropped_on
         if key == "c":
-            cropped_on = True
+            # narrow discritization range
+            discr -= 1
+            if discr < 1:
+                discr = 1
+        if key == "v":
+            # broaden discritization range
+            discr += 1
         if key == "n":
             with open(capture_path, 'rb') as f:
                 raw = np.frombuffer(f.read(960*1280), np.uint8).reshape(960,1280)
