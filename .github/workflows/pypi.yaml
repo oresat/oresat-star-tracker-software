@@ -24,11 +24,11 @@ jobs:
           submodules: "recursive"
 
       - name: Build wheels
-        if: matrix.arch == "x86_64"
+        if: matrix.arch == 'x86_64'
         uses: pypa/cibuildwheel@v4.4.0
 
       - name: Build wheels
-        if: matrix.arch == "armv7l"
+        if: matrix.arch == 'armv7l'
         uses: pypa/cibuildwheel@v4.4.0
         # Force armv7l (32 bit) on armv7l, otherwise it builds aarch64
         env:
