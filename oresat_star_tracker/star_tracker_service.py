@@ -165,7 +165,7 @@ class StarTrackerService(Service):
         if duration is None or count is None or delay is None:
             logger.warning("Invalid capture config")
             # change state to error, should be a valid transition
-            self.on_write_status(State.ERROR.value)
+            self._change_status(State.ERROR)
             return
 
         # Take images until either time runs out or image count has been reached
@@ -195,7 +195,7 @@ class StarTrackerService(Service):
             logger.info("No images taken, check camera mode settings and filter")
 
         # change state to standby, should be a valid transition
-        self.on_write_status(State.STANDBY.value)
+        self._change_status(State.STANDBY)
         return
 
     def _star_track(self) -> None:
@@ -233,7 +233,7 @@ class StarTrackerService(Service):
         delay = self._capture_delay_obj.value
         # If the period is 0 or None, star track once
         if not delay:
-            self.on_write_status(State.STANDBY)
+            self._change_status(State.STANDBY)
             return
         logger.debug(f"Sleeping for {delay} ms")
         self.sleep_ms(delay)
@@ -250,7 +250,7 @@ class StarTrackerService(Service):
         except CameraError as e:
             logger.error(e)
             # the state should go to error regardless
-            self.on_write_status(State.ERROR.value)
+            self._change_status(State.ERROR)
 
     def on_loop_error(self, error: Exception) -> None:
         logger.critical(f"Unkown error {error}")
@@ -270,6 +270,9 @@ class StarTrackerService(Service):
             logger.error(f"invalid state: {value}")
             return
 
+        self._change_status(new_status)
+
+    def _change_status(self, new_status: State) -> None:
         if new_status == self._state:
             return  # nothing to change
 
