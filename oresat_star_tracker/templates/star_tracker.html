@@ -28,16 +28,6 @@
   </style>
   <div id="grid">
     <div id="gridColumn">
-      <!--only here for spacing-->
-    </div>
-    <div id="gridColumn">
-      <!--the "//:0" is a basically the way to make any empty img-->
-      <img id="image" src="//:0" alt="capture"/>
-      <br/>
-      <button onclick="downloadRawImage()">Download Raw Image</button>
-      <button onclick="downloadDisplayImage()">Download Display Image</button>
-    </div>
-    <div id="gridColumn">
       <h4>State Machine</h4>
       <table>
         <tr>
@@ -57,21 +47,16 @@
           <td><span id="saveCaptures">TRUE</span></td>
         </tr>
       </table>
-      <br />
-      <div>
-        <button id="changeSettings">Change Settings</button>
-      </div>
     </div>
-  </div>
-  <dialog id="favDialog">
-    <form method="dialog">
-      <p>
-        <b>Change Settings</b>
-        <br>
-        <br>
-        <b>State Machine</b>
-        <br>
-        <br>
+    <div id="gridColumn">
+      <!--the "//:0" is a basically the way to make any empty img-->
+      <img id="image" src="//:0" alt="capture"/>
+      <br/>
+      <button id="downloadRaw">Download Raw Image</button>
+      <button id="downloadDisplay">Download Display Image</button>
+    </div>
+    <div id="gridColumn">
+      <h4>Change Settings</h4>
         <label for="newState">State:</label>
         <select id="newState" name="newState">
           <option id="OFF" disabled>OFF</option>
@@ -83,70 +68,45 @@
         <br>
         <br>
         <label for="newCapDelay">Capture Delay (ms):</label>
-        <input id="newCapDelay" type="number" step="1">
+        <input id="newCapDelay" type="number" value=100 step="1">
         <br>
         <br>
         <label for="newCapAmount">Capture Amount:</label>
-        <input id="newCapAmount" type="number" step="1">
+        <input id="newCapAmount" type="number" value=1 step="1">
         <br>
         <br>
         <label for="newCapSave">Save Captures:</label>
         <input id="newCapSave" type="checkbox">
       </p>
       <div>
-        <button id="cancel" type="reset">Cancel</button>
-        <button id="submit" type="submit">Set</button>
+        <button id="submit">SUBMIT</button>
       </div>
-    </form>
-  </dialog>
+    </div>
   <script>
     let lastDisplayImage;
-    const settingsButton = document.getElementById("changeSettings");
-    const cancelButton = document.getElementById("cancel");
     const submitButton = document.getElementById("submit");
-    const dialog = document.getElementById("favDialog");
-    dialog.returnValue = "cancel";
+    const rawButton = document.getElementById("downloadRaw");
+    const displayButton = document.getElementById("downloadDisplay");
+    const STATES = {
+      0: "OFF",
+      1: "BOOT",
+      2: "STANDBY",
+      3: "LOW_POWER",
+      4: "STAR_TRACK",
+      5: "CAPTURE_ONLY",
+      255: "ERROR",
+    };
+    let lastCapture = 0;
 
-    async function openCheck(dialog) {
-      if (dialog.open) {
-        const stateObj = await readValue("status", null);
-        const capDelayObj = await readValue("capture", "delay");
-        const capAmountObj = await readValue("capture", "num_of_images");
-        const capSaveObj = await readValue("capture", "save_captures");
-        const state = stateObj.value;
-        const stateStr = STATES[state];
 
-        document.getElementById("newState").selectedIndex = state - 1;
-        document.getElementById("newCapSave").checked = capSaveObj.value;
-        document.getElementById("newCapDelay").value = capDelayObj.value;
-        document.getElementById("newCapAmount").value = capAmountObj.value;
-      } else if (dialog.returnValue === "submit") {
-        const newState = document.getElementById("newState").selectedOptions[0].id;
-        const newStateInt = Object.keys(STATES).find(key => STATES[key] === newState);
-        writeValue("status", null, newStateInt);
-        writeValue("capture", "delay", parseInt(document.getElementById("newCapDelay").value));
-        writeValue("capture", "num_of_images", parseInt(document.getElementById("newCapAmount").value));
-        writeValue("capture", "save_captures", document.getElementById("newCapSave").checked);
-      }
+    async function submitStateChange() {
+      const newState = document.getElementById("newState").selectedOptions[0].id;
+      const newStateInt = Object.keys(STATES).find(key => STATES[key] === newState);
+      writeValue("status", null, newStateInt);
+      writeValue("capture", "delay", parseInt(document.getElementById("newCapDelay").value));
+      writeValue("capture", "num_of_images", parseInt(document.getElementById("newCapAmount").value));
+      writeValue("capture", "save_captures", document.getElementById("newCapSave").checked);
     }
-
-    /** Update button opens a modal dialog */
-    settingsButton.addEventListener("click", () => {
-      dialog.showModal();
-      openCheck(dialog);
-    });
-
-    /** Form cancel button closes the dialog box */
-    cancelButton.addEventListener("click", () => {
-      dialog.close("cancel");
-      openCheck(dialog);
-    });
-
-    /** Form submit button closes the dialog box */
-    submitButton.addEventListener("click", () => {
-      dialog.close("submit");
-      openCheck(dialog);
-    });
 
     /** Let the user download the raw image */
     async function downloadRawImage() {
@@ -189,17 +149,6 @@
       a.click();
     }
 
-    const STATES = {
-      0: "OFF",
-      1: "BOOT",
-      2: "STANDBY",
-      3: "LOW_POWER",
-      4: "STAR_TRACK",
-      5: "CAPTURE_ONLY",
-      255: "ERROR",
-    };
-    let lastCapture = 0;
-
     /** Update all info / data being displayed */
     async function update() {
       let obj;
@@ -229,9 +178,13 @@
       }
     }
 
-    update();
-    const interval = setInterval(function() {
-      update();
-    }, 1000);
+    window.addEventListener('load', (event) => {
+      submitButton.addEventListener("click", submitStateChange);
+      rawButton.addEventListener("click", downloadRawImage);
+      displayButton.addEventListener("click", downloadDisplayImage);
+      const interval = setInterval(function() {
+        update();
+      }, 200);
+    });
   </script>
 {% endblock %}
