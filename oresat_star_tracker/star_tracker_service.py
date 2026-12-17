@@ -235,19 +235,19 @@ class StarTrackerService(Service):
         return State.STAR_TRACK
 
     def on_loop(self) -> None:
+        # allow time for a state change
+        self.sleep(0.1)
+        new_state = None
         try:
             if self._state == State.STAR_TRACK:
                 new_state = self._star_track()
             elif self._state == State.CAPTURE_ONLY:
                 new_state = self._capture_only_mode()
-            else:
-                new_state = self._state
-                self.sleep(0.1)
         except CameraError as e:
             logger.error(e)
             new_state = State.ERROR
 
-        if new_state != self._state:
+        if new_state is not None and new_state != self._state:
             if new_state not in STATE_TRANSISTIONS[self._state]:
                 logger.error(f"invalid state change: {self._state.name} -> {new_state.name}")
             else:
