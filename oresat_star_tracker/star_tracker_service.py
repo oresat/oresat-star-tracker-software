@@ -152,7 +152,7 @@ class StarTrackerService(Service):
 
         return True
 
-    def _capture_only_mode(self) -> State:
+    def _capture_only_mode(self) -> None:
         """Use camera for some amount of time."""
 
         logger.debug("Entering capture only mode")
@@ -164,7 +164,9 @@ class StarTrackerService(Service):
         delay = self._capture_delay_obj.value
         if duration is None or count is None or delay is None:
             logger.warning("Invalid capture config")
-            return State.ERROR
+            # change state to error, should be a valid transition
+            self.on_write_status(State.ERROR.value)
+            return
 
         # Take images until either time runs out or image count has been reached
         while time() - start_timestamp < duration and (count == 0 or img_count < count):
@@ -192,9 +194,11 @@ class StarTrackerService(Service):
         if img_count == 0:
             logger.info("No images taken, check camera mode settings and filter")
 
-        return State.STANDBY
+        # change state to standby, should be a valid transition
+        self.on_write_status(State.STANDBY.value)
+        return
 
-    def _star_track(self) -> State:
+    def _star_track(self) -> None:
         """Star track once."""
 
         # Take the image
@@ -229,30 +233,24 @@ class StarTrackerService(Service):
         delay = self._capture_delay_obj.value
         # If the period is 0 or None, star track once
         if not delay:
-            return State.STANDBY
+            self.on_write_status(State.STANDBY)
+            return
         logger.debug(f"Sleeping for {delay} ms")
         self.sleep_ms(delay)
-        return State.STAR_TRACK
+        return
 
     def on_loop(self) -> None:
         # allow time for a state change
         self.sleep(0.1)
-        new_state = None
         try:
             if self._state == State.STAR_TRACK:
-                new_state = self._star_track()
+                self._star_track()
             elif self._state == State.CAPTURE_ONLY:
-                new_state = self._capture_only_mode()
+                self._capture_only_mode()
         except CameraError as e:
             logger.error(e)
-            new_state = State.ERROR
-
-        if new_state is not None and new_state != self._state:
-            if new_state not in STATE_TRANSISTIONS[self._state]:
-                logger.error(f"invalid state change: {self._state.name} -> {new_state.name}")
-            else:
-                logger.info(f"changing state: {self._state.name} -> {new_state.name}")
-            self._state = new_state
+            # the state should go to error regardless
+            self.on_write_status(State.ERROR.value)
 
     def on_loop_error(self, error: Exception) -> None:
         logger.critical(f"Unkown error {error}")
