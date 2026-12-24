@@ -5,6 +5,7 @@ from io import BytesIO
 from math import isnan
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Condition
 from time import time
 
 import numpy as np
@@ -14,7 +15,7 @@ from olaf import Node, Service, logger, new_oresat_file
 from PIL import Image
 
 from ._lost_core import estimate
-from .camera import Camera, CameraError, MockCamera
+from .camera import Camera, MockCamera
 
 
 class State(Enum):
@@ -38,7 +39,17 @@ STATE_TRANSISTIONS = {
     State.CAPTURE_ONLY: [State.STANDBY, State.LOW_POWER, State.STAR_TRACK, State.ERROR],
     State.ERROR: [State.OFF],
 }
-"""Valid status transistions."""
+"""Valid state transistions."""
+
+# FIXME: Implement LOW_POWER state
+# When entering low power state, turn on low power mode
+# if new_state == State.LOW_POWER and self._state != State.LOW_POWER:
+#    set_cpufreq_gov('powersave')
+#    # Turn off PRUs/sensor
+# When leaving low power state, turn off low power mode
+# elif self._state == State.LOW_POWER and new_state != State.LOW_POWER:
+#    set_cpufreq_gov('performance')
+#    # Turn on PRUs/sensor
 
 
 class StarTrackerService(Service):
@@ -48,11 +59,10 @@ class StarTrackerService(Service):
 
     def __init__(self, mock_camera: bool) -> None:
         super().__init__()
-
+        self.cond = Condition()
+        self._commanded_state: State | None = None
         self._state = State.BOOT
-
         self._mock_camera = mock_camera
-
         self._last_capture: npt.NDArray[np.uint8] | None = None
 
     def on_start(self) -> None:
@@ -65,10 +75,8 @@ class StarTrackerService(Service):
         else:
             self._camera = MockCamera()
 
-        self.status_obj = self.node.od["status"]
-
         orientation_rec = self.node.od["orientation"]
-        assert isinstance(orientation_rec, ODRecord)
+        assert isinstance(orientation_rec, ODRecord)  # noqa: S101
         self._attitude_i_obj = orientation_rec["attitude_i"]
         self._attitude_j_obj = orientation_rec["attitude_j"]
         self._attitude_k_obj = orientation_rec["attitude_k"]
@@ -77,15 +85,16 @@ class StarTrackerService(Service):
         self._time_stamp_obj = orientation_rec["time_since_midnight"]
 
         capture_rec = self.node.od["capture"]
-        assert isinstance(capture_rec, ODRecord)
+        assert isinstance(capture_rec, ODRecord)  # noqa: S101
         self._capture_delay_obj = capture_rec["delay"]
         self._capture_duration_obj = capture_rec["duration"]
         self._image_count_obj = capture_rec["num_of_images"]
+        self._images_captured_obj = capture_rec["images_captured"]
         self._last_capture_time = capture_rec["last_capture_time"]
         self._save_obj = capture_rec["save_captures"]
 
         filter_rec = self.node.od["capture_filter"]
-        assert isinstance(filter_rec, ODRecord)
+        assert isinstance(filter_rec, ODRecord)  # noqa: S101
         self._filter_enable_obj = filter_rec["enable"]
         self._lower_bound_obj = filter_rec["lower_bound"]
         self._lower_percentage_obj = filter_rec["lower_percentage"]
@@ -108,6 +117,7 @@ class StarTrackerService(Service):
         self._attitude_real_obj.value = 0
         self._attitude_known_obj.value = False
         self._time_stamp_obj.value = 0
+        self._images_captured_obj.value = 0
         self._last_capture = None
         self._last_capture_time.value = 0
         self._state = State.OFF
@@ -154,53 +164,45 @@ class StarTrackerService(Service):
 
     def _capture_only_mode(self) -> State:
         """Use camera for some amount of time."""
-
         logger.debug("Entering capture only mode")
-        img_count = 0
-        start_timestamp = time()
 
         duration = self._capture_duration_obj.value
-        count = self._image_count_obj.value
         delay = self._capture_delay_obj.value
-        if duration is None or count is None or delay is None:
+        count = self._image_count_obj.value
+        if duration is None or delay is None or count is None:
             logger.warning("Invalid capture config")
             return State.ERROR
 
-        # Take images until either time runs out or image count has been reached
-        while time() - start_timestamp < duration and (count == 0 or img_count < count):
-            ts = time()
-            gray_img = self._camera.capture()
+        if duration <= 0 or count <= 0:
+            return State.STANDBY
 
-            logger.debug("Data successfully retreived from camera.")
+        ts = time()
+        gray_img = self._camera.capture()
+        logger.debug("Data successfully retreived from camera.")
+        self._image_count_obj.value = max(0, count - 1)
 
-            if not self._filter(gray_img):
-                logger.debug("Capture did not pass filter.")
-                continue
+        if not self._filter(gray_img):
+            logger.debug("Capture did not pass filter.")
+            return State.CAPTURE_ONLY
 
-            self._last_capture_time.value = int(ts)
-            self._last_capture = gray_img
-            img_count += 1
-            logger.debug(f"Image count: {img_count}")
-            logger.debug(f"Last capture time: {self._last_capture_time.value}")
+        self._last_capture_time.value = int(ts)
+        self._last_capture = gray_img
+        logger.debug(f"Last capture time: {self._last_capture_time.value}, {count - 1} left")
 
-            if self._save_obj.value:
-                self._save_to_cache("img", gray_img)
-                logger.debug("Saved image to cache")
+        if self._save_obj.value:
+            self._save_to_cache("img", gray_img)
+            logger.debug("Saved image to cache")
 
-            self.sleep_ms(delay)
-
-        if img_count == 0:
-            logger.info("No images taken, check camera mode settings and filter")
-
-        return State.STANDBY
+        captured = self._images_captured_obj.value  # Could be None so += doesn't work
+        self._images_captured_obj.value = captured + 1 if captured else 1
+        self._capture_duration_obj.value = max(0, int(duration - delay / 1000))
+        return State.CAPTURE_ONLY
 
     def _star_track(self) -> State:
         """Star track once."""
 
-        # Take the image
         ts = time()
         gray_img = self._camera.capture()
-
         logger.debug("Data successfully retreived from camera.")
 
         i, j, k, r = estimate(gray_img)
@@ -226,27 +228,55 @@ class StarTrackerService(Service):
             self._attitude_known_obj.value = False
             logger.warning("Attitude estimate was not successful!")
 
-        delay = self._capture_delay_obj.value
+        captured = self._images_captured_obj.value  # Could be None so += doesn't work
+        self._images_captured_obj.value = captured + 1 if captured else 1
         # If the period is 0 or None, star track once
-        if not delay:
+        if not self._capture_delay_obj.value:
             return State.STANDBY
-        logger.debug(f"Sleeping for {delay} ms")
-        self.sleep_ms(delay)
         return State.STAR_TRACK
 
-    def on_loop(self) -> None:
-        try:
-            if self._state == State.STAR_TRACK:
-                new_state = self._star_track()
-            elif self._state == State.CAPTURE_ONLY:
-                new_state = self._capture_only_mode()
-            else:
-                new_state = self._state
-                self.sleep(0.1)
-        except CameraError as e:
-            logger.error(e)
-            new_state = State.ERROR
+    def cancel(self) -> None:
+        super().cancel()
+        with self.cond:
+            self.cond.notify()
 
+    def on_stop_before(self) -> None:
+        with self.cond:
+            self.cond.notify()
+
+    def on_loop(self) -> None:
+        start = time()
+        # Take actions - Track or capture.
+        if self._state == State.STAR_TRACK:
+            new_state = self._star_track()
+        elif self._state == State.CAPTURE_ONLY:
+            new_state = self._capture_only_mode()
+        else:
+            new_state = self._state
+
+        # Block until:
+        # - Until a new SDO commanded state is received
+        # - The remaining capture delay duration if still tracking or capturing
+        # - Otherwise indefinitely
+        delay = self._capture_delay_obj.value
+        with self.cond:
+            while not self._event.is_set() and self._commanded_state is None:
+                logger.debug(f"Event: {self._event.is_set()}, State: {self._commanded_state}")
+                if self._state in (State.STAR_TRACK, State.CAPTURE_ONLY) and delay is not None:
+                    duration = max(0, (delay / 1000 + start) - time())
+                    logger.debug(f"Sleeping for {duration}s (delay: {delay}ms)")
+                else:
+                    duration = None
+                    logger.debug("Sleeping indefinitely")
+
+                if not self.cond.wait(timeout=duration):
+                    break
+
+            if self._commanded_state is not None:
+                new_state = self._commanded_state
+                self._commanded_state = None
+
+        # If the state has changed, update the state.
         if new_state != self._state:
             if new_state not in STATE_TRANSISTIONS[self._state]:
                 logger.error(f"invalid state change: {self._state.name} -> {new_state.name}")
@@ -260,44 +290,23 @@ class StarTrackerService(Service):
         self._state = State.ERROR
 
     def on_read_status(self) -> int:
-        """SDO read callback for star tracker status."""
-
+        """SDO read callback for star tracker state."""
         return self._state.value
 
     def on_write_status(self, value: int) -> None:
-        """SDO write callback for star tracker status."""
+        """SDO write callback for star tracker state."""
         try:
-            new_status = State(value)
+            new_state = State(value)
         except ValueError:
             logger.error(f"invalid state: {value}")
             return
 
-        if new_status == self._state:
-            return  # nothing to change
-
-        if self._state == State.BOOT:
-            logger.error("cannot transfer out of BOOT state by command")
-            return
-
-        if new_status not in STATE_TRANSISTIONS[self._state]:
-            logger.error(f"invalid state change: {self._state.name} -> {new_status.name}")
-            return
-
-        # When entering low power status, turn on low power mode
-        # if new_status == State.LOW_POWER and self._state != State.LOW_POWER:
-        #    set_cpufreq_gov('powersave')
-        #    # Turn off PRUs/sensor
-        # When leaving power status, turn off low power mode
-        # elif self._state == State.LOW_POWER and new_status != State.LOW_POWER:
-        #    set_cpufreq_gov('performance')
-        #    # Turn on PRUs/sensor
-
-        logger.info(f"changing state: {self._state.name} -> {new_status.name}")
-        self._state = new_status
+        with self.cond:
+            self._commanded_state = new_state
+            self.cond.notify()
 
     def _on_read_last_display_image(self) -> bytes:
-        """SDO read callback for star tracker status."""
-
+        """SDO read callback for the most recent camera image."""
         logger.debug("Attempting to read captured image...")
 
         if self._last_capture is None:
