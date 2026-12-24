@@ -35,8 +35,16 @@
           <td><span id="state">OFF</span></td>
         </tr>
         <tr>
+          <td>Images captured</td>
+          <td><span id="imagesCaptured">0</span></td>
+        </tr>
+        <tr>
           <td>Capture Delay</td>
           <td><span id="captureDelay">1000</span> ms</td>
+        </tr>
+        <tr>
+          <td>Capture Duration</td>
+          <td><span id="captureDuration">1</span> s</td>
         </tr>
         <tr>
           <td>Capture Amount</td>
@@ -47,11 +55,41 @@
           <td><span id="saveCaptures">TRUE</span></td>
         </tr>
       </table>
+      <h4>Capture Filter</h4>
+      <table>
+        <tr>
+          <td>Enable</td>
+          <td><span id="filterEnable">TRUE</span></td>
+        </tr>
+        <tr>
+          <td>Lower Bound</td>
+          <td><span id="filterLowerBound">0</span></td>
+          <td>Percent</td>
+          <td><span id="filterLowerPercent">0</span></td>
+        </tr>
+        <tr>
+          <td>Upper Bound</td>
+          <td><span id="filterUpperBound">0</span></td>
+          <td>Percent</td>
+          <td><span id="filterUpperPercent">0</span></td>
+        </tr>
+      </table>
     </div>
     <div id="gridColumn">
+      <label for="lastCaptureTime">Captured at:</label>
+      <span id="lastCaptureTime">0</span>
+      <br>
       <!--the "//:0" is a basically the way to make any empty img-->
       <img id="image" src="//:0" alt="capture"/>
       <br/>
+      Good? <span id="attitudeKnown">FALSE</span>
+      time: <span id="attitudeTime">0</span>
+      <br>
+      <span id="attitudei">0</span>i +
+      <span id="attitudej">0</span>j +
+      <span id="attitudek">0</span>k +
+      <span id="attitudeReal">0</span>
+      <br>
       <button id="downloadRaw">Download Raw Image</button>
       <button id="downloadDisplay">Download Display Image</button>
     </div>
@@ -66,18 +104,32 @@
           <option id="CAPTURE_ONLY">CAPTURE_ONLY</option>
         </select>
         <br>
-        <br>
         <label for="newCapDelay">Capture Delay (ms):</label>
         <input id="newCapDelay" type="number" value=100 step="1">
         <br>
+        <label for="newCapDuration">Capture Duration (s):</label>
+        <input id="newCapDuration" type="number" value=0 step="1">
         <br>
         <label for="newCapAmount">Capture Amount:</label>
         <input id="newCapAmount" type="number" value=1 step="1">
         <br>
-        <br>
         <label for="newCapSave">Save Captures:</label>
         <input id="newCapSave" type="checkbox">
       </p>
+      <table>
+        <tr>
+          <td>Filter Enable</td>
+          <td><input id="newFiltEnable" type="checkbox"></td>
+        </tr>
+        <tr>
+          <td>Filter lower bound<input id="newFiltLowerBound" type="number", value=0 step="1"></td>
+          <td>Percent<input id="newFiltLowerPercent" type="number", value=0 step="1"></td>
+        </tr>
+        <tr>
+          <td>Filter upper bound<input id="newFiltUpperBound" type="number", value=0 step="1"></td>
+          <td>Percent<input id="newFiltUpperPercent" type="number", value=0 step="1"></td>
+        </tr>
+      </table>
       <div>
         <button id="submit">SUBMIT</button>
       </div>
@@ -106,6 +158,12 @@
       writeValue("capture", "delay", parseInt(document.getElementById("newCapDelay").value));
       writeValue("capture", "num_of_images", parseInt(document.getElementById("newCapAmount").value));
       writeValue("capture", "save_captures", document.getElementById("newCapSave").checked);
+
+      writeValue("capture_filter", "enable", document.getElementById("newFiltEnable").checked);
+      writeValue("capture_filter", "lower_bound", parseInt(document.getElementById("newFiltLowerBound").value));
+      writeValue("capture_filter", "lower_percentage", parseInt(document.getElementById("newFiltLowerPercent").value));
+      writeValue("capture_filter", "upper_bound", parseInt(document.getElementById("newFiltUpperBound").value));
+      writeValue("capture_filter", "upper_percentage", parseInt(document.getElementById("newFiltUpperPercent").value));
     }
 
     /** Let the user download the raw image */
@@ -157,21 +215,48 @@
       obj = await readValue("status", null);
       let state = STATES[obj.value];
       document.getElementById("state").innerHTML = state;
+      obj = await readValue("capture", "images_captured");
+      document.getElementById("imagesCaptured").innerHTML = obj.value;
       obj = await readValue("capture", "delay");
       document.getElementById("captureDelay").innerHTML = obj.value;
+      obj = await readValue("capture", "duration");
+      document.getElementById("captureDuration").innerHTML = obj.value;
       obj = await readValue("capture", "num_of_images");
       document.getElementById("captureAmount").innerHTML = obj.value;
       obj = await readValue("capture", "save_captures");
-      if (obj.value === true) {
-        document.getElementById("saveCaptures").innerHTML = "TRUE";
-      } else {
-        document.getElementById("saveCaptures").innerHTML = "FALSE";
-      }
+      document.getElementById("saveCaptures").innerHTML = obj.value ? "TRUE" : "FALSE";
+
+      // get orientation
+      obj = await readValue("orientation", "time_since_midnight");
+      document.getElementById("attitudeTime").innerHTML = obj.value;
+      obj = await readValue("orientation", "attitude_i");
+      document.getElementById("attitudei").innerHTML = obj.value;
+      obj = await readValue("orientation", "attitude_j");
+      document.getElementById("attitudej").innerHTML = obj.value;
+      obj = await readValue("orientation", "attitude_k");
+      document.getElementById("attitudek").innerHTML = obj.value;
+      obj = await readValue("orientation", "attitude_real");
+      document.getElementById("attitudeReal").innerHTML = obj.value;
+      obj = await readValue("orientation", "attitude_known");
+      document.getElementById("attitudeKnown").innerHTML = obj.value ? "TRUE" : "FALSE";
+
+      // get capture filter settings
+      obj = await readValue("capture_filter", "enable");
+      document.getElementById("filterEnable").innerHTML = obj.value ? "TRUE" : "FALSE";
+      obj = await readValue("capture_filter", "lower_bound");
+      document.getElementById("filterLowerBound").innerHTML = obj.value;
+      obj = await readValue("capture_filter", "lower_percentage");
+      document.getElementById("filterLowerPercent").innerHTML = obj.value;
+      obj = await readValue("capture_filter", "upper_bound");
+      document.getElementById("filterUpperBound").innerHTML = obj.value;
+      obj = await readValue("capture_filter", "upper_percentage");
+      document.getElementById("filterUpperPercent").innerHTML = obj.value;
 
       // get last image capture for display
       obj = await readValue("capture", "last_capture_time");
       if (obj.value != lastCapture) {
         lastCapture = obj.value;
+        document.getElementById("lastCaptureTime").innerHTML = obj.value;
         obj = await readValue("capture", "last_display_image");
         lastDisplayImage = obj.value;
         document.getElementById("image").src = "data:image/jpg;base64, " + obj.value;
