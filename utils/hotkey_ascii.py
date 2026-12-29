@@ -62,7 +62,7 @@ if __name__ == "__main__":
     xw=80
     yw=20
     cropped_on = False
-    help_on = False
+    help_on = True
 
     while True:
         q0_raw, q25_raw, q50_raw, q75_raw, q100_raw = np.percentile(raw, [0, 25, 50, 75, 100])
@@ -83,13 +83,16 @@ if __name__ == "__main__":
         if help_on:
             print("\033[KUser guide:")
             print("\033[Kq to quit\tasdf: navigate the cropped image\tf: toggle full image")
-            print("\033[Ke: +16 black level; r: +1 black level; t: -1 black level, y: -16 black level")
-        print("\033[KStats:")
+            print("\033[Kz: zoom out or shrink (make smaller)\tx: zoom in or expand (make larger)")
+            print("\033[Kc: narrow discritization range\tv: broaden discritization range")
+            print("\033[Ke: -16 black level; r: -1 black level; t: +1 black level, y: +16 black level")
+        print("\033[K\n\033[KStats:")
         print(f"\033[KFull quartiles: {q0_raw}, {q25_raw}, {q50_raw}, {q75_raw}, {q100_raw}")
         print(f"\033[KCrop quartiles: {q0}, {q25}, {q50}, {q75}, {q100}")
-        print(f"\033[KYour Range: {base+discr}, {base+discr*10},")
-        print("\033[KInfo:")
-        print(f"\033[KCoords: {xs},{ys}; Cropped: {cropped_on}; Black Value: {base}; Discritization: {discr}")
+
+        print("\033[K\n\033[KInfo:")
+        print(f"\033[KYour Pixel Range: {base+discr}, {base+discr*10},")
+        print(f"\033[KCoords: {xs},{ys}; Cropped: {cropped_on}; Shrink: {zout}; Black Value: {base}; Discritization: {discr}")
         print("\033[K\n\033[K\n\033[K\n\033[K\n\033[K\n\033[K\n")
         recs = []
         if base+discr > q100:
