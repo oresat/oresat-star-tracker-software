@@ -2,8 +2,7 @@
 requires = [
     "scikit-build-core>=0.9.0",
     "pybind11>=2.12",
-    "numpy",
-    "setuptools_scm>=8",
+    "setuptools_scm[simple]>=8",
 ]
 build-backend = "scikit_build_core.build"
 
@@ -11,11 +10,10 @@ build-backend = "scikit_build_core.build"
 name = "oresat-star-tracker"
 description = "OreSat Star Tracker OLAF app"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
 classifiers = [
     "Operating System :: POSIX :: Linux",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Embedded Systems",
@@ -25,12 +23,12 @@ dependencies = [
     "numpy",
     "pillow",
     "oresat-olaf>=3.7.2",
-    "tifffile",
 ]
 
 [dependency-groups]
 dev = [
     "build",
+    "cibuildwheel",
     "mypy >= 1.18.2",
     "ruff >= 0.14.0",
     "pytest",
@@ -49,14 +47,12 @@ version = ">=3.20"
 [tool.scikit-build.metadata.version]
 provider = "scikit_build_core.metadata.setuptools_scm"
 
-[tool.scikit-build.sdist]
-include = ["oresat_star_tracker/_version.py"]
-
 [tool.scikit-build.wheel]
 packages = ["oresat_star_tracker"]
 
-[tool.setuptools_scm]
-write_to = "oresat_star_tracker/_version.py"
+[tool.cibuildwheel.linux]
+build = "cp311-manylinux*"
+before-all = "yum install -y cairo-devel eigen3-devel || (apt update && apt install -y libcairo2-dev libeigen3-dev)"
 
 [tool.ruff]
 line-length = 100
@@ -64,6 +60,28 @@ line-length = 100
 [tool.ruff.format]
 quote-style = "preserve"
 
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint]
+ignore = [
+    "RUF100",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"utils/**" = [
+    "T201",
+]
+"tests/**" = [
+    "S101",
+]
+
+[tool.pytest]
+testpaths = ["tests"]
+
 [[tool.mypy.overrides]]
-module = "olaf,lost,_lost_core"
+module = [
+  "olaf",
+  "oresat_star_tracker._lost_core"
+]
 ignore_missing_imports = true

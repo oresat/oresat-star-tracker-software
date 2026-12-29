@@ -1,14 +1,16 @@
+#!/usr/bin/env python3
 from pathlib import Path
 
-import numpy as np
 from PIL import Image
 
-capture_path = Path('/dev/prucam')
+capture_path = Path("/dev/prucam")
 
 print(capture_path.stat())
 
-with open(capture_path, 'rb') as f:
-    raw = np.frombuffer(f.read(960 * 1280), np.uint8).reshape(960, 1280)
+x = 1280
+y = 960
 
-    img = Image.fromarray(raw)
-    img.save('test.png')
+with capture_path.open("rb") as f:
+    raw = f.read(y * x)
+img = Image.frombytes("L", (x, y), raw)
+img.save("test.png")
