@@ -17,7 +17,7 @@
     }
     #grid {
       display: grid;
-      grid-template-columns: 25% 50% 25%;
+      grid-template-columns: 30% 40% 30%;
     }
     #gridColum {
       text-align: center;
@@ -76,19 +76,20 @@
       </table>
     </div>
     <div id="gridColumn">
-      <label for="lastCaptureTime">Captured at:</label>
-      <span id="lastCaptureTime">0</span>
+      Capture timestamp: <span id="lastCaptureTime">0</span>
       <br>
-      <!--the "//:0" is a basically the way to make any empty img-->
-      <img id="image" src="//:0" alt="capture"/>
-      <br/>
-      Good? <span id="attitudeKnown">FALSE</span>
-      time: <span id="attitudeTime">0</span>
+      Attitude estimation timestamp: <span id="attitudeTime">0</span>
+      <br>
+      Successful attitude estimation? <span id="attitudeKnown">FALSE</span>
       <br>
       <span id="attitudei">0</span>i +
       <span id="attitudej">0</span>j +
       <span id="attitudek">0</span>k +
       <span id="attitudeReal">0</span>
+      <br>
+      <!--the "//:0" is a basically the way to make any empty img-->
+      <img id="image" src="//:0" alt="capture"/>
+      <div id="zoom-image" class="img-zoom-result" width="400px" height="300px"></div>
       <br>
       <button id="downloadRaw">Download Raw Image</button>
       <button id="downloadDisplay">Download Display Image</button>
@@ -230,13 +231,13 @@
       obj = await readValue("orientation", "time_since_midnight");
       document.getElementById("attitudeTime").innerHTML = obj.value;
       obj = await readValue("orientation", "attitude_i");
-      document.getElementById("attitudei").innerHTML = obj.value;
+      document.getElementById("attitudei").innerHTML = obj.value.toPrecision(4);
       obj = await readValue("orientation", "attitude_j");
-      document.getElementById("attitudej").innerHTML = obj.value;
+      document.getElementById("attitudej").innerHTML = obj.value.toPrecision(4);
       obj = await readValue("orientation", "attitude_k");
-      document.getElementById("attitudek").innerHTML = obj.value;
+      document.getElementById("attitudek").innerHTML = obj.value.toPrecision(4);
       obj = await readValue("orientation", "attitude_real");
-      document.getElementById("attitudeReal").innerHTML = obj.value;
+      document.getElementById("attitudeReal").innerHTML = obj.value.toPrecision(4);
       obj = await readValue("orientation", "attitude_known");
       document.getElementById("attitudeKnown").innerHTML = obj.value ? "TRUE" : "FALSE";
 
@@ -260,6 +261,78 @@
         obj = await readValue("capture", "last_display_image");
         lastDisplayImage = obj.value;
         document.getElementById("image").src = "data:image/jpg;base64, " + obj.value;
+        imageZoom("image", "zoom-image"); 
+      }
+    }
+
+    // stealing from https://www.w3schools.com/howto/howto_js_image_zoom.asp
+    function imageZoom(imgID, resultID) {
+      var img, lens, result, cx, cy;
+      img = document.getElementById(imgID);
+      result = document.getElementById(resultID);
+      result.style.setProperty("width", "1280px")
+      result.style.setProperty("height", "960px")
+      result.style.setProperty("image-rendering", "pixelated")
+
+      /* Create lens: */
+      lens = document.createElement("DIV");
+      lens.setAttribute("class", "img-zoom-lens");
+      lens.style.width = "40px";
+      lens.style.height = "30px";
+
+      /* Insert lens: */
+      img.parentElement.insertBefore(lens, img);
+
+      /* Calculate the ratio between result DIV and lens: */
+      cx = result.offsetWidth / lens.offsetWidth;
+      cy = result.offsetHeight / lens.offsetHeight;
+      console.log("cx", cx);
+      console.log("cy", cy);
+
+      /* Set background properties for the result DIV */
+      result.style.backgroundImage = "url('" + img.src + "')";
+      console.log(result.style.backgroundImage)
+      result.style.backgroundSize = (img.width * cx) + "px " + (img.height * cy) + "px";
+      console.log(result.style.backgroundSize)
+
+      /* Execute a function when someone moves the cursor over the image, or the lens: */
+      lens.addEventListener("mousemove", moveLens);
+      img.addEventListener("mousemove", moveLens);
+      /* And also for touch screens: */
+      lens.addEventListener("touchmove", moveLens);
+      img.addEventListener("touchmove", moveLens);
+      function moveLens(e) {
+        var pos, x, y;
+        /* Prevent any other actions that may occur when moving over the image */
+        e.preventDefault();
+        /* Get the cursor's x and y positions: */
+        pos = getCursorPos(e);
+        /* Calculate the position of the lens: */
+        x = pos.x - (lens.offsetWidth / 2);
+        y = pos.y - (lens.offsetHeight / 2);
+        /* Prevent the lens from being positioned outside the image: */
+        if (x > img.width - lens.offsetWidth) {x = img.width - lens.offsetWidth;}
+        if (x < 0) {x = 0;}
+        if (y > img.height - lens.offsetHeight) {y = img.height - lens.offsetHeight;}
+        if (y < 0) {y = 0;}
+        /* Set the position of the lens: */
+        lens.style.left = x + "px";
+        lens.style.top = y + "px";
+        /* Display what the lens "sees": */
+        result.style.backgroundPosition = "-" + (x * cx) + "px -" + (y * cy) + "px";
+      }
+      function getCursorPos(e) {
+        var a, x = 0, y = 0;
+        e = e || window.event;
+        /* Get the x and y positions of the image: */
+        a = img.getBoundingClientRect();
+        /* Calculate the cursor's x and y coordinates, relative to the image: */
+        x = e.pageX - a.left;
+        y = e.pageY - a.top;
+        /* Consider any page scrolling: */
+        x = x - window.pageXOffset;
+        y = y - window.pageYOffset;
+        return {x : x, y : y};
       }
     }
 
