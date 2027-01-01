@@ -7,75 +7,51 @@
       border-collapse: collapse;
       margin-left: auto;
       margin-right: auto;
-      width: 80%;
+      width: 98%;
+      table-layout: fixed;
     }
     td, th {
       border: 1px solid #dddddd;
       text-align: left;
-      padding: 8px;
-      width: 50%;
+      padding: 4px;
+      width: 33.33%;
     }
     #grid {
       display: grid;
-      grid-template-columns: 30% 40% 30%;
+      grid-template-columns: 25% 50% 25%;
+      max-height: 1000px;
     }
-    #gridColum {
+    .gridColumn {
       text-align: center;
+    }
+    .selectInput {
+      width: 100px;
+    }
+    .numInput {
+      width: 100px;
     }
     #image {
       width: 90%;
     }
   </style>
   <div id="grid">
-    <div id="gridColumn">
-      <h4>State Machine</h4>
+    <div class="gridColumn">
       <table>
-        <tr>
-          <td>Status</td>
-          <td><span id="state">OFF</span></td>
-        </tr>
-        <tr>
-          <td>Images captured</td>
-          <td><span id="imagesCaptured">0</span></td>
-        </tr>
-        <tr>
-          <td>Capture Delay</td>
-          <td><span id="captureDelay">1000</span> ms</td>
-        </tr>
-        <tr>
-          <td>Capture Duration</td>
-          <td><span id="captureDuration">1</span> s</td>
-        </tr>
-        <tr>
-          <td>Capture Amount</td>
-          <td><span id="captureAmount">1</span></td>
-        </tr>
-        <tr>
-          <td>Save Captures</td>
-          <td><span id="saveCaptures">TRUE</span></td>
-        </tr>
-      </table>
-      <h4>Capture Filter</h4>
-      <table>
-        <tr>
-          <td>Enable</td>
-          <td><span id="filterEnable">TRUE</span></td>
-        </tr>
-        <tr>
-          <td>Lower Bound</td>
-          <td><span id="filterLowerBound">0</span></td>
-          <td>Percent</td>
-          <td><span id="filterLowerPercent">0</span></td>
-        </tr>
-        <tr>
-          <td>Upper Bound</td>
-          <td><span id="filterUpperBound">0</span></td>
-          <td>Percent</td>
-          <td><span id="filterUpperPercent">0</span></td>
-        </tr>
+        <thead>
+          <th style="text-align: center; width:20%">Capture Num</th>
+          <th style="text-align: center; width:16%">Success</th>
+          <th style="text-align: center; width:16%">i</th>
+          <th style="text-align: center; width:16%">j</th>
+          <th style="text-align: center; width:16%">k</th>
+          <th style="text-align: center; width:16%">real</th>
+        </thead>
+        <tbody id="attitudeLog">
+        </tbody>
       </table>
     </div>
-    <div id="gridColumn">
+    <div class="gridColumn">
+      Images captured: <span id="imagesCaptured">0</span>
+      <br>
       Capture timestamp: <span id="lastCaptureTime">0</span>
       <br>
       Attitude estimation timestamp: <span id="attitudeTime">0</span>
@@ -89,52 +65,84 @@
       <br>
       <!--the "//:0" is a basically the way to make any empty img-->
       <img id="image" src="//:0" alt="capture"/>
-      <div id="zoom-image" class="img-zoom-result" width="400px" height="300px"></div>
       <br>
       <button id="downloadRaw">Download Raw Image</button>
       <button id="downloadDisplay">Download Display Image</button>
     </div>
-    <div id="gridColumn">
-      <h4>Change Settings</h4>
-        <label for="newState">State:</label>
-        <select id="newState" name="newState">
-          <option id="OFF" disabled>OFF</option>
-          <option id="STANDBY">STANDBY</option>
-          <option id="LOW_POWER" disabled>LOW_POWER</option>
-          <option id="STAR_TRACK">STAR_TRACK</option>
-          <option id="CAPTURE_ONLY">CAPTURE_ONLY</option>
-        </select>
-        <br>
-        <label for="newCapDelay">Capture Delay (ms):</label>
-        <input id="newCapDelay" type="number" value=100 step="1">
-        <br>
-        <label for="newCapDuration">Capture Duration (s):</label>
-        <input id="newCapDuration" type="number" value=0 step="1">
-        <br>
-        <label for="newCapAmount">Capture Amount:</label>
-        <input id="newCapAmount" type="number" value=1 step="1">
-        <br>
-        <label for="newCapSave">Save Captures:</label>
-        <input id="newCapSave" type="checkbox">
-      </p>
+    <div class="gridColumn">
+      <h4>New Table</h4>
       <table>
-        <tr>
-          <td>Filter Enable</td>
-          <td><input id="newFiltEnable" type="checkbox"></td>
-        </tr>
-        <tr>
-          <td>Filter lower bound<input id="newFiltLowerBound" type="number", value=0 step="1"></td>
-          <td>Percent<input id="newFiltLowerPercent" type="number", value=0 step="1"></td>
-        </tr>
-        <tr>
-          <td>Filter upper bound<input id="newFiltUpperBound" type="number", value=0 step="1"></td>
-          <td>Percent<input id="newFiltUpperPercent" type="number", value=0 step="1"></td>
-        </tr>
+        <thead>
+          <th>Entry</th>
+          <th>Current State</th>
+          <th>Request Form</th>
+        </thead>
+        <tbody>
+          <tr>
+            <td>State</td>
+            <td><span id="state">OFF</span></td>
+            <td>
+              <select id="newState" class="selectInput" name="newState">
+                <option id="OFF" disabled>OFF</option>
+                <option id="STANDBY">STANDBY</option>
+                <option id="LOW_POWER" disabled>LOW_POWER</option>
+                <option id="STAR_TRACK">STAR_TRACK</option>
+                <option id="CAPTURE_ONLY">CAPTURE_ONLY</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <td>Capture Delay</td>
+            <td><span id="captureDelay">1000</span> ms</td>
+            <td><input id="newCapDelay" class="numInput" type="number" value=100 step="1"></td>
+          </tr>
+          <tr>
+            <td>Capture Duration</td>
+            <td><span id="captureDuration">1</span> s</td>
+            <td><input id="newCapDuration" class="numInput" type="number" value=0 step="1"></td>
+          </tr>
+          <tr>
+            <td>Capture Amount</td>
+            <td><span id="captureAmount">1</span></td>
+            <td><input id="newCapAmount" class="numInput" type="number" value=1 step="1"><td>
+          </tr>
+          <tr>
+            <td>Save Captures</td>
+            <td><span id="saveCaptures">TRUE</span></td>
+            <td><input id="newCapSave" type="checkbox" checked></td>
+          </tr>
+          <tr>
+            <td>Filter Enable</td>
+            <td><span id="filterEnable">TRUE</span></td>
+            <td><input id="newFiltEnable" type="checkbox"></td>
+          </tr>
+          <tr>
+            <td>Filter lower bound</td>
+            <td><span id="filterLowerBound">0</span></td>
+            <td><input id="newFiltLowerBound" class="numInput" type="number", value=0 step="1"></td>
+          </tr>
+          <tr>
+            <td>Lower bound percent</td>
+            <td><span id="filterLowerPercent">0</span></td>
+            <td><input id="newFiltLowerPercent" class="numInput" type="number", value=0 step="1"></td>
+          </tr>
+          <tr>
+            <td>Filter upper bound</td>
+            <td><span id="filterUpperBound">0</span></td>
+            <td><input id="newFiltUpperBound" class="numInput" type="number", value=0 step="1"></td>
+          </tr>
+          <tr>
+            <td>Upper bound percent</td>
+            <td><span id="filterUpperPercent">0</span></td>
+            <td><input id="newFiltUpperPercent" class="numInput" type="number", value=0 step="1"></td>
+          </tr>
+        </tbody>
       </table>
       <div>
         <button id="submit">SUBMIT</button>
       </div>
     </div>
+
   <script>
     let lastDisplayImage;
     const submitButton = document.getElementById("submit");
@@ -150,7 +158,7 @@
       255: "ERROR",
     };
     let lastCapture = 0;
-
+    let last_num_of_images = 0;
 
     async function submitStateChange() {
       const newState = document.getElementById("newState").selectedOptions[0].id;
@@ -261,80 +269,40 @@
         obj = await readValue("capture", "last_display_image");
         lastDisplayImage = obj.value;
         document.getElementById("image").src = "data:image/jpg;base64, " + obj.value;
-        imageZoom("image", "zoom-image"); 
       }
     }
 
-    // stealing from https://www.w3schools.com/howto/howto_js_image_zoom.asp
-    function imageZoom(imgID, resultID) {
-      var img, lens, result, cx, cy;
-      img = document.getElementById(imgID);
-      result = document.getElementById(resultID);
-      result.style.setProperty("width", "1280px")
-      result.style.setProperty("height", "960px")
-      result.style.setProperty("image-rendering", "pixelated")
-
-      /* Create lens: */
-      lens = document.createElement("DIV");
-      lens.setAttribute("class", "img-zoom-lens");
-      lens.style.width = "40px";
-      lens.style.height = "30px";
-
-      /* Insert lens: */
-      img.parentElement.insertBefore(lens, img);
-
-      /* Calculate the ratio between result DIV and lens: */
-      cx = result.offsetWidth / lens.offsetWidth;
-      cy = result.offsetHeight / lens.offsetHeight;
-      console.log("cx", cx);
-      console.log("cy", cy);
-
-      /* Set background properties for the result DIV */
-      result.style.backgroundImage = "url('" + img.src + "')";
-      console.log(result.style.backgroundImage)
-      result.style.backgroundSize = (img.width * cx) + "px " + (img.height * cy) + "px";
-      console.log(result.style.backgroundSize)
-
-      /* Execute a function when someone moves the cursor over the image, or the lens: */
-      lens.addEventListener("mousemove", moveLens);
-      img.addEventListener("mousemove", moveLens);
-      /* And also for touch screens: */
-      lens.addEventListener("touchmove", moveLens);
-      img.addEventListener("touchmove", moveLens);
-      function moveLens(e) {
-        var pos, x, y;
-        /* Prevent any other actions that may occur when moving over the image */
-        e.preventDefault();
-        /* Get the cursor's x and y positions: */
-        pos = getCursorPos(e);
-        /* Calculate the position of the lens: */
-        x = pos.x - (lens.offsetWidth / 2);
-        y = pos.y - (lens.offsetHeight / 2);
-        /* Prevent the lens from being positioned outside the image: */
-        if (x > img.width - lens.offsetWidth) {x = img.width - lens.offsetWidth;}
-        if (x < 0) {x = 0;}
-        if (y > img.height - lens.offsetHeight) {y = img.height - lens.offsetHeight;}
-        if (y < 0) {y = 0;}
-        /* Set the position of the lens: */
-        lens.style.left = x + "px";
-        lens.style.top = y + "px";
-        /* Display what the lens "sees": */
-        result.style.backgroundPosition = "-" + (x * cx) + "px -" + (y * cy) + "px";
-      }
-      function getCursorPos(e) {
-        var a, x = 0, y = 0;
-        e = e || window.event;
-        /* Get the x and y positions of the image: */
-        a = img.getBoundingClientRect();
-        /* Calculate the cursor's x and y coordinates, relative to the image: */
-        x = e.pageX - a.left;
-        y = e.pageY - a.top;
-        /* Consider any page scrolling: */
-        x = x - window.pageXOffset;
-        y = y - window.pageYOffset;
-        return {x : x, y : y};
+    async function updateQuat() {
+      // Update the log table with the latest quaternion value
+      // get last image capture for display
+      let new_num_images_captured;
+      new_num_images_captured = await readValue("capture", "images_captured");
+      console.log("Checking for update...");
+      if (new_num_images_captured.value != last_num_of_images) {
+        console.log("Attempting to update log...");
+        last_num_of_images = new_num_images_captured.value;
+        let blah = document.getElementById("attitudeLog");
+        let myNewRow = blah.insertRow(0);
+        // check if it was successful!
+        obj = await readValue("orientation", "attitude_known");
+        // TODO: clean up later, right now it makes redundant calls
+        let success = await readValue("orientation", "attitude_known");
+        let quat_i = await readValue("orientation", "attitude_i");
+        let quat_j = await readValue("orientation", "attitude_j");
+        let quat_k = await readValue("orientation", "attitude_k");
+        let quat_r = await readValue("orientation", "attitude_real");
+        myNewRow.insertCell().textContent = new_num_images_captured.value;
+        myNewRow.insertCell().textContent = success.value ? "TRUE" : "FALSE";
+        myNewRow.insertCell().textContent = quat_i.value.toPrecision(3);
+        myNewRow.insertCell().textContent = quat_j.value.toPrecision(3);
+        myNewRow.insertCell().textContent = quat_k.value.toPrecision(3);
+        myNewRow.insertCell().textContent = quat_r.value.toPrecision(3);
       }
     }
+ 
+    
+    // previously tried to do something like from https://www.w3schools.com/howto/howto_js_image_zoom.asp
+    // maybe try to do https://www.w3schools.com/howto/howto_js_image_magnifier_glass.asp
 
     window.addEventListener('load', (event) => {
       submitButton.addEventListener("click", submitStateChange);
@@ -342,6 +310,9 @@
       displayButton.addEventListener("click", downloadDisplayImage);
       const interval = setInterval(function() {
         update();
+      }, 1000);
+      const logInterval = setInterval(function() {
+        updateQuat();
       }, 200);
     });
   </script>

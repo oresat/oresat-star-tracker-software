@@ -185,6 +185,7 @@ class StarTrackerService(Service):
             logger.debug("Capture did not pass filter.")
             return State.CAPTURE_ONLY
 
+        # TODO: change to milliseconds since the process is faster now
         self._last_capture_time.value = int(ts)
         self._last_capture = gray_img
         logger.debug(f"Last capture time: {self._last_capture_time.value}, {count - 1} left")
@@ -196,6 +197,8 @@ class StarTrackerService(Service):
         captured = self._images_captured_obj.value  # Could be None so += doesn't work
         self._images_captured_obj.value = captured + 1 if captured else 1
         self._capture_duration_obj.value = max(0, int(duration - delay / 1000))
+        # TODO: should the number of captures increases with each capture? 
+        # or should it only be for attitude determination?
         return State.CAPTURE_ONLY
 
     def _star_track(self) -> State:
@@ -228,6 +231,9 @@ class StarTrackerService(Service):
             self._attitude_known_obj.value = False
             logger.warning("Attitude estimate was not successful!")
 
+        # TODO: should the number of captured images only be for star tracking?
+        # or should the count increase when in caputure-only mode?
+        # this may warrant a variable name change in the OD
         captured = self._images_captured_obj.value  # Could be None so += doesn't work
         self._images_captured_obj.value = captured + 1 if captured else 1
         # If the period is 0 or None, star track once
